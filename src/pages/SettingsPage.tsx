@@ -1,0 +1,349 @@
+import { ArrowLeft, ChevronRight, LogOut, Pencil, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { KivoSellLogo } from '../components/brand/KivoSellLogo';
+import { LogoutConfirmDialog } from '../components/settings/LogoutConfirmDialog';
+import { SettingsDetailScreen } from '../components/settings/SettingsDetailScreens';
+import { CompanyProfilePage } from './CompanyProfilePage';
+import {
+  INITIAL_SETTINGS_DEMO_STATE,
+  SETTINGS_MENU_GROUPS,
+} from '../constants/settingsMenu';
+import {
+  fetchOwnCatalogueSettings,
+  saveOwnCatalogueSettings,
+} from '../services/catalogueSettingsService';
+import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
+import type {
+  CompanyDetailsData,
+  SettingsDemoState,
+  SettingsSectionId,
+} from '../types/settings';
+
+interface SettingsPageProps {
+  companyDetails: CompanyDetailsData;
+  activeWorkspace?: AccessibleCompanyWorkspace | null;
+  onUpdateCompanyDetails: (updated: CompanyDetailsData) => void;
+  onBackToDashboard: () => void;
+  onLogout: () => void;
+}
+
+export function SettingsPage({
+  companyDetails,
+  activeWorkspace = null,
+  onUpdateCompanyDetails,
+  onBackToDashboard,
+  onLogout,
+}: SettingsPageProps) {
+  const [activeOption, setActiveOption] =
+    useState<Exclude<SettingsSectionId, 'logout'> | null>(null);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const [demoState, setDemoState] = useState<SettingsDemoState>(
+    INITIAL_SETTINGS_DEMO_STATE
+  );
+  const [catalogueSettingsLoading, setCatalogueSettingsLoading] =
+    useState(false);
+  const [catalogueSettingsSaving, setCatalogueSettingsSaving] = useState(false);
+  const [catalogueSettingsError, setCatalogueSettingsError] = useState<
+    string | null
+  >(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const loadCatalogueSettings = useCallback(async () => {
+    setCatalogueSettingsLoading(true);
+    setCatalogueSettingsError(null);
+    const res = await fetchOwnCatalogueSettings();
+    setCatalogueSettingsLoading(false);
+
+    if (!res.ok) {
+      if (!res.unauthenticated && !res.notConfigured) {
+        setCatalogueSettingsError(
+          res.error || 'Unable to load catalogue settings from Supabase.'
+        );
+      } else {
+        setCatalogueSettingsError(res.error || null);
+      }
+      return;
+    }
+
+    setDemoState((prev) => ({
+      ...prev,
+      showPrices: res.settings.showPrices,
+      showSku: res.settings.showSku,
+      whatsappEnquiry: res.settings.whatsappEnquiry,
+      catalogueLayout: res.settings.catalogueLayout,
+    }));
+  }, []);
+
+  useEffect(() => {
+    void loadCatalogueSettings();
+  }, [loadCatalogueSettings]);
+
+  useEffect(() => {
+    if (activeOption === 'catalogue-settings') {
+      void loadCatalogueSettings();
+    }
+  }, [activeOption, loadCatalogueSettings]);
+
+  const handleSaveCatalogueSettings = async (payload: {
+    showPrices: boolean;
+    showSku: boolean;
+    whatsappEnquiry: boolean;
+    catalogueLayout: 'grid' | 'list';
+  }): Promise<{ ok: boolean; error?: string }> => {
+    setCatalogueSettingsSaving(true);
+    setCatalogueSettingsError(null);
+    const res = await saveOwnCatalogueSettings({
+      showPrices: payload.showPrices,
+      displayProductPrices: payload.showPrices,
+      showSku: payload.showSku,
+      whatsappEnquiry: payload.whatsappEnquiry,
+      catalogueLayout: payload.catalogueLayout,
+      defaultLayout: payload.catalogueLayout,
+    });
+    setCatalogueSettingsSaving(false);
+
+    if (!res.ok) {
+      const msg =
+        res.error || 'Unable to save catalogue settings to Supabase.';
+      setCatalogueSettingsError(msg);
+      return { ok: false, error: msg };
+    }
+
+    setDemoState((prev) => ({
+      ...prev,
+      showPrices: res.settings.showPrices,
+      showSku: res.settings.showSku,
+      whatsappEnquiry: res.settings.whatsappEnquiry,
+      catalogueLayout: res.settings.catalogueLayout,
+    }));
+    return { ok: true };
+  };
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const timer = window.setTimeout(() => {
+      setToastMessage(null);
+    }, 3200);
+    return () => window.clearTimeout(timer);
+  }, [toastMessage]);
+
+  if (activeOption === 'company-details') {
+    return (
+      <CompanyProfilePage
+        companyDetails={companyDetails}
+        activeWorkspace={activeWorkspace}
+        onUpdateCompanyDetails={onUpdateCompanyDetails}
+        onBack={() => setActiveOption(null)}
+      />
+    );
+  }
+
+  if (activeOption !== null) {
+    return (
+      <SettingsDetailScreen
+        sectionId={activeOption}
+        company={companyDetails}
+        demoState={demoState}
+        onUpdateDemoState={setDemoState}
+        onBack={() => setActiveOption(null)}
+        onSuccessToast={(msg) => setToastMessage(msg)}
+        catalogueSettingsLoading={catalogueSettingsLoading}
+        catalogueSettingsSaving={catalogueSettingsSaving}
+        catalogueSettingsError={catalogueSettingsError}
+        onRetryLoadCatalogueSettings={() => void loadCatalogueSettings()}
+        onSaveCatalogueSettings={handleSaveCatalogueSettings}
+      />
+    );
+  }
+
+  return (
+    <div className="relative flex min-h-dvh w-full flex-col overflow-x-hidden bg-[#050B18] text-white">
+      {/* Subtle KivoSell dark navy & blue-cyan ambient glow */}
+      <div
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+        aria-hidden="true"
+      >
+        <div className="absolute -top-44 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-gradient-to-b from-[#1261FF]/14 via-[#00C6E8]/8 to-transparent blur-3xl" />
+      </div>
+
+      {/* Settings Sticky Header */}
+      <header className="pt-safe sticky top-0 z-30 border-b border-[#152544] bg-[#081020]/95 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-4 py-3 sm:px-6">
+          <button
+            type="button"
+            onClick={onBackToDashboard}
+            aria-label="Back to Dashboard"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#CBD5E1] transition-colors hover:bg-[#12203A] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00C6E8]"
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-white">
+              Settings
+            </h1>
+            <p className="text-xs text-[#94A3B8] truncate">
+              Manage account, business tools and store configuration
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {/* Vertically Scrollable Content */}
+      <main className="relative z-10 mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-5 pb-20 sm:px-6 sm:py-6">
+        {/* Top Company Profile Summary Card with Company Details Shortcut */}
+        <section
+          aria-label="Company account summary"
+          className="rounded-3xl border border-[#1B2E52] bg-gradient-to-br from-[#0D1729] via-[#0F1E38] to-[#0B162C] p-4 shadow-[0_18px_45px_-20px_rgba(2,8,23,0.95)] sm:p-5"
+        >
+          <div className="flex items-center justify-between gap-3.5">
+            <div className="flex min-w-0 items-center gap-3.5">
+              {companyDetails.businessLogoUrl ? (
+                <img
+                  src={companyDetails.businessLogoUrl}
+                  alt={companyDetails.companyName}
+                  className="h-14 w-14 shrink-0 rounded-2xl border border-[#1E355E] bg-[#081020] object-cover"
+                />
+              ) : (
+                <div className="shrink-0">
+                  <KivoSellLogo showWordmark={false} size="md" />
+                </div>
+              )}
+
+              <div className="min-w-0">
+                <h2 className="font-display text-base sm:text-lg font-bold text-white truncate">
+                  {companyDetails.companyName.trim() || 'Your KivoSell Store'}
+                </h2>
+                {companyDetails.mobileNumber.trim() && (
+                  <p className="mt-0.5 text-xs sm:text-sm font-medium tabular-nums text-[#94A3B8] truncate">
+                    {companyDetails.mobileNumber}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveOption('company-details')}
+              className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl border border-[#1E355E] bg-[#081020] px-3.5 text-xs sm:text-sm font-semibold text-[#00C6E8] transition-colors hover:border-[#00C6E8]/60 hover:bg-[#122240] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00C6E8] whitespace-nowrap"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Company Details</span>
+            </button>
+          </div>
+        </section>
+
+        {/* Grouped Settings Sections (All 27 Options) */}
+        {SETTINGS_MENU_GROUPS.map((group) => (
+          <section key={group.heading} aria-label={group.heading}>
+            <h3 className="mb-2.5 px-1 text-[11px] font-bold tracking-[0.14em] text-[#00C6E8]">
+              {group.heading}
+            </h3>
+
+            <div className="overflow-hidden rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 divide-y divide-[#162747] shadow-[0_14px_38px_-18px_rgba(2,8,23,0.9)]">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isLogout = item.id === 'logout';
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      if (item.id === 'logout') {
+                        setIsLogoutConfirmOpen(true);
+                      } else {
+                        setActiveOption(item.id);
+                      }
+                    }}
+                    className={`group flex min-h-[64px] w-full items-center justify-between gap-3.5 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00C6E8] sm:px-5 ${
+                      isLogout
+                        ? 'hover:bg-rose-500/10 active:bg-rose-500/15'
+                        : 'hover:bg-[#132240] active:bg-[#172A4E]'
+                    }`}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
+                          isLogout
+                            ? 'border-rose-500/30 bg-rose-500/12 text-rose-300'
+                            : 'border-[#1E355E] bg-[#081020] text-[#00C6E8] group-hover:border-[#00C6E8]/45'
+                        }`}
+                      >
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={`text-sm sm:text-[15px] font-semibold truncate ${
+                            isLogout
+                              ? 'text-rose-200 group-hover:text-rose-100'
+                              : 'text-white group-hover:text-[#00C6E8]'
+                          }`}
+                        >
+                          {item.title}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#94A3B8] truncate">
+                          {item.description}
+                        </p>
+                      </div>
+                    </div>
+
+                    <ChevronRight
+                      className={`h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 ${
+                        isLogout
+                          ? 'text-rose-300'
+                          : 'text-[#64748B] group-hover:text-[#00C6E8]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+
+        {/* Bottom Logout Quick Action Button */}
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => setIsLogoutConfirmOpen(true)}
+            className="flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-2xl border border-rose-500/35 bg-rose-500/10 px-5 text-sm font-bold text-rose-200 transition-colors hover:bg-rose-500/20 hover:text-white active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <span>Logout</span>
+          </button>
+        </div>
+      </main>
+
+      {/* Success Toast Notification */}
+      {toastMessage && (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-[#00C6E8]/45 bg-[#0D1729]/95 px-4 py-3 text-xs sm:text-sm font-medium text-white shadow-2xl backdrop-blur-md"
+        >
+          <span className="min-w-0 flex-1">{toastMessage}</span>
+          <button
+            type="button"
+            onClick={() => setToastMessage(null)}
+            aria-label="Dismiss toast"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#94A3B8] hover:text-white"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* Logout Confirmation Dialog */}
+      <LogoutConfirmDialog
+        isOpen={isLogoutConfirmOpen}
+        onCancel={() => setIsLogoutConfirmOpen(false)}
+        onConfirm={() => {
+          setIsLogoutConfirmOpen(false);
+          onLogout();
+        }}
+      />
+    </div>
+  );
+}

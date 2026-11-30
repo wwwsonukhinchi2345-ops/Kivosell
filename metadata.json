@@ -1,0 +1,6 @@
+{
+  "name": "KivoSell",
+  "description": "KivoSell — Smart Digital Catalogue platform for modern merchants and brands.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
