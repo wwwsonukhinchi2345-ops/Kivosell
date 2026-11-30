@@ -617,6 +617,7 @@ Deno.serve(async (req: Request) => {
       member_user_id: null,
       invited_at: new Date().toISOString(),
       accepted_at: null,
+      expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     };
 
     const mutation = revokedRow
