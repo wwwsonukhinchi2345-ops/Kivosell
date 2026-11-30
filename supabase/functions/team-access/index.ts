@@ -605,12 +605,26 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    const { data: companyOwner, error: companyOwnerErr } = await adminClient
+      .from('Companies')
+      .select('user_id')
+      .eq('id', companyId)
+      .maybeSingle();
+
+    if (companyOwnerErr) {
+      return jsonResponse({ error: companyOwnerErr.message }, 500);
+    }
+    if (!companyOwner?.user_id) {
+      return jsonResponse({ error: 'Company owner record not found' }, 404);
+    }
+
     const revokedRow = (existingRows ?? []).find(
       (r) => String(r.status || '').trim().toLowerCase() === 'revoked'
     );
 
     const invitePayload = {
       company_id: companyId,
+      owner_user_id: companyOwner.user_id,
       invited_email: targetEmail,
       role: targetRole,
       status: 'invited',
