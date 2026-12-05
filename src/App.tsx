@@ -23,7 +23,6 @@ import { PublicCataloguePage } from './pages/PublicCataloguePage';
 import { PublicPaymentCheckoutPage } from './pages/PublicPaymentCheckoutPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { SignupPage } from './pages/SignupPage';
-import { checkAccountExists } from './services/authClient';
 import {
   ensureCompanyForUser,
   fetchOwnCompany,
