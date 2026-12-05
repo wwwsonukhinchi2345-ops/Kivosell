@@ -31,6 +31,7 @@ import {
 } from '../services/couponsService';
 import { fetchOwnShippingSettings, saveOwnShippingSettings, type ShippingSettings } from '../services/shippingSettingsService';
 import { fetchOwnFacebookPixelSettings, saveOwnFacebookPixelSettings, type FacebookPixelSettings } from '../services/facebookPixelSettingsService';
+import { fetchOwnPaymentGatewayPreferences, saveOwnPaymentGatewayPreferences, type PaymentGatewayPreferences } from '../services/paymentGatewaySettingsService';
 import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
 import type {
   CompanyDetailsData,
@@ -85,6 +86,9 @@ export function SettingsPage({
   const [facebookPixelLoading, setFacebookPixelLoading] = useState(false);
   const [facebookPixelSaving, setFacebookPixelSaving] = useState(false);
   const [facebookPixelError, setFacebookPixelError] = useState<string | null>(null);
+  const [paymentGatewayLoading, setPaymentGatewayLoading] = useState(false);
+  const [paymentGatewaySaving, setPaymentGatewaySaving] = useState(false);
+  const [paymentGatewayError, setPaymentGatewayError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const loadCatalogueSettings = useCallback(async () => {
@@ -206,6 +210,41 @@ export function SettingsPage({
     return { ok: true };
   };
 
+  const loadPaymentGatewayPreferences = useCallback(async () => {
+    setPaymentGatewayLoading(true);
+    setPaymentGatewayError(null);
+    const res = await fetchOwnPaymentGatewayPreferences();
+    setPaymentGatewayLoading(false);
+    if (!res.ok) { setPaymentGatewayError(res.error || 'Unable to load payment preferences.'); return; }
+    setDemoState((prev) => ({
+      ...prev,
+      paymentCodEnabled: res.settings.codEnabled,
+      paymentUpiEnabled: res.settings.upiEnabled,
+      paymentOnlineEnabled: res.settings.onlineEnabled,
+      upiId: res.settings.upiId,
+    }));
+  }, []);
+
+  const handleSavePaymentGatewayPreferences = async (settings: PaymentGatewayPreferences): Promise<{ ok: boolean; error?: string }> => {
+    setPaymentGatewaySaving(true);
+    setPaymentGatewayError(null);
+    const res = await saveOwnPaymentGatewayPreferences(settings);
+    setPaymentGatewaySaving(false);
+    if (!res.ok) {
+      const message = res.error || 'Unable to save payment preferences.';
+      setPaymentGatewayError(message);
+      return { ok: false, error: message };
+    }
+    setDemoState((prev) => ({
+      ...prev,
+      paymentCodEnabled: res.settings.codEnabled,
+      paymentUpiEnabled: res.settings.upiEnabled,
+      paymentOnlineEnabled: res.settings.onlineEnabled,
+      upiId: res.settings.upiId,
+    }));
+    return { ok: true };
+  };
+
   const loadCoupons = useCallback(async () => {
     setCouponsLoading(true);
     setCouponsError(null);
@@ -299,8 +338,10 @@ export function SettingsPage({
       void loadShippingSettings();
     } else if (activeOption === 'facebook-pixel') {
       void loadFacebookPixelSettings();
+    } else if (activeOption === 'payment-gateway') {
+      void loadPaymentGatewayPreferences();
     }
-  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings]);
+  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences]);
 
   const handleSaveCatalogueSettings = async (payload: {
     showPrices: boolean;
@@ -427,6 +468,11 @@ export function SettingsPage({
         facebookPixelError={facebookPixelError}
         onRetryLoadFacebookPixel={() => void loadFacebookPixelSettings()}
         onSaveFacebookPixel={(settings) => handleSaveFacebookPixelSettings(settings)}
+        paymentGatewayLoading={paymentGatewayLoading}
+        paymentGatewaySaving={paymentGatewaySaving}
+        paymentGatewayError={paymentGatewayError}
+        onRetryLoadPaymentGateway={() => void loadPaymentGatewayPreferences()}
+        onSavePaymentGateway={(settings) => handleSavePaymentGatewayPreferences(settings)}
       />
     );
   }
