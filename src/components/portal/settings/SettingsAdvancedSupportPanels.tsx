@@ -17,7 +17,8 @@ import {
   Send,
   Sparkles,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { fetchOwnBillingOverview, type BillingOverview } from '../../../services/billingService';
 import type {
   DeveloperApiSettings,
   MetalRateRecord,
@@ -268,7 +269,6 @@ interface PlansAndBillingPanelProps {
   catalogueCount: number;
   productCount: number;
   teamCount: number;
-  onChangeSubscription: (next: SubscriptionPlanSettings) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -332,10 +332,30 @@ export function PlansAndBillingPanel({
   onChangeSubscription,
   onNotify,
 }: PlansAndBillingPanelProps) {
-  const [confirmPlanId, setConfirmPlanId] = useState<PlanTierId | null>(null);
+  const [billing, setBilling] = useState<BillingOverview | null>(null);
+  const [billingLoading, setBillingLoading] = useState(true);
+  const [billingError, setBillingError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setBillingLoading(true);
+    fetchOwnBillingOverview().then((result) => {
+      if (!active) return;
+      setBillingLoading(false);
+      if (!result.ok) {
+        setBillingError(result.error || 'Unable to load billing records.');
+        return;
+      }
+      setBilling(result.overview);
+      setBillingError(null);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const activePlan =
-    PLANS.find((p) => p.id === subscription.currentPlanId) ?? PLANS[1];
+    PLANS.find((p) => p.id === subscription.currentPlanId) ?? PLANS[0];
 
   return (
     <div className="space-y-6">
@@ -349,7 +369,7 @@ export function PlansAndBillingPanel({
               Plans and Billing
             </h2>
             <p className="mt-0.5 text-xs text-[#94A3B8]">
-              Usage overview and plan preview. Selection is saved in this workspace on this device; payments and invoices are not connected yet.
+              Live subscription and payment records are read from your company account. Plan prices below are display previews only.
             </p>
           </div>
         </div>
@@ -359,9 +379,7 @@ export function PlansAndBillingPanel({
             <button
               key={cycle}
               type="button"
-              onClick={() =>
-                onChangeSubscription({ ...subscription, billingCycle: cycle })
-              }
+              onClick={() => onNotify('Billing cycle is a display preview only. No subscription change was made.')}
               className={`rounded-lg px-3 py-1.5 font-semibold capitalize ${
                 subscription.billingCycle === cycle
                   ? 'bg-[#1261FF] text-white'
@@ -373,6 +391,67 @@ export function PlansAndBillingPanel({
           ))}
         </div>
       </div>
+
+      <section className="rounded-2xl border border-[#1E2D47] bg-[#101C32] p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-sm font-bold text-white">Live billing account</h3>
+          <button
+            type="button"
+            onClick={() => {
+              setBillingLoading(true);
+              fetchOwnBillingOverview().then((result) => {
+                setBillingLoading(false);
+                if (result.ok) {
+                  setBilling(result.overview);
+                  setBillingError(null);
+                } else {
+                  setBillingError(result.error || 'Unable to refresh billing records.');
+                }
+              });
+            }}
+            className="rounded-lg border border-[#1E2D47] px-3 py-1.5 text-xs font-semibold text-[#00C6E8]"
+          >
+            Refresh records
+          </button>
+        </div>
+        {billingLoading ? (
+          <p className="text-xs text-[#94A3B8]">Loading billing records from Supabase…</p>
+        ) : billingError ? (
+          <p role="alert" className="text-xs text-amber-300">{billingError}</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-xl bg-[#0D1729] p-3">
+                <p className="text-[11px] text-[#94A3B8]">Subscription</p>
+                <p className="mt-1 text-sm font-bold text-white">{billing?.subscription?.status ?? 'No subscription record'}</p>
+              </div>
+              <div className="rounded-xl bg-[#0D1729] p-3">
+                <p className="text-[11px] text-[#94A3B8]">Billing provider</p>
+                <p className="mt-1 text-sm font-bold text-white">{billing?.subscription?.billing_provider ?? '—'}</p>
+              </div>
+              <div className="rounded-xl bg-[#0D1729] p-3">
+                <p className="text-[11px] text-[#94A3B8]">Current period ends</p>
+                <p className="mt-1 text-sm font-bold text-white">{billing?.subscription?.current_period_end ? new Date(billing.subscription.current_period_end).toLocaleDateString() : '—'}</p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-white">Recent transactions</p>
+              {billing?.transactions.length ? billing.transactions.map((item) => (
+                <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#1E2D47] bg-[#0D1729] px-3 py-2 text-xs">
+                  <div>
+                    <p className="font-semibold text-white">{item.provider} · {item.status}</p>
+                    <p className="mt-0.5 text-[#94A3B8]">{new Date(item.created_at).toLocaleString()}</p>
+                  </div>
+                  <span className="font-bold text-white">{item.currency} {Number(item.amount).toLocaleString()}</span>
+                  {item.receipt_url && <a href={item.receipt_url} target="_blank" rel="noreferrer" className="text-[#00C6E8] underline">Receipt</a>}
+                </div>
+              )) : (
+                <p className="rounded-xl bg-[#0D1729] p-3 text-xs text-[#94A3B8]">No billing transactions are recorded for this company yet.</p>
+              )}
+            </div>
+          </>
+        )}
+      </section>
 
       {/* Usage Meters */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -442,57 +521,18 @@ export function PlansAndBillingPanel({
               </div>
               <button
                 type="button"
-                disabled={isCurrent}
-                onClick={() => setConfirmPlanId(plan.id)}
-                className="inline-flex min-h-[38px] w-full items-center justify-center rounded-xl bg-[#1261FF] text-xs font-semibold text-white hover:bg-[#1D6BFF] disabled:bg-[#0D1729] disabled:text-[#64748B]"
+                disabled
+                title="Plan checkout is not connected yet."
+                className="inline-flex min-h-[38px] w-full items-center justify-center rounded-xl bg-[#0D1729] text-xs font-semibold text-[#64748B] cursor-not-allowed"
               >
-                {isCurrent ? 'Active Demo Plan' : `Switch to ${plan.name}`}
+                {isCurrent ? 'Selected Preview' : 'Checkout unavailable'}
               </button>
             </div>
           );
         })}
       </div>
 
-      {confirmPlanId && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-[#1E2D47] bg-[#101C32] p-6 space-y-4">
-            <h3 className="font-display text-base font-bold text-white">
-              Confirm Demo Plan Switch
-            </h3>
-            <p className="text-xs text-[#94A3B8]">
-              This updates your demo subscription badge locally inside Account Settings. No payment card or real billing transaction is performed.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmPlanId(null)}
-                className="inline-flex min-h-[38px] items-center rounded-xl border border-[#1E2D47] bg-[#0D1729] px-4 text-xs font-semibold text-[#94A3B8]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onChangeSubscription({
-                    ...subscription,
-                    currentPlanId: confirmPlanId,
-                  });
-                  onNotify(`Switched demo plan preview to ${confirmPlanId}.`);
-                  setConfirmPlanId(null);
-                }}
-                className="inline-flex min-h-[38px] items-center rounded-xl bg-[#1261FF] px-4 text-xs font-semibold text-white"
-              >
-                Confirm Plan Change
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+  </div>
   );
 }
 
