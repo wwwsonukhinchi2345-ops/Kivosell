@@ -19,6 +19,7 @@ import type { CustomerGroupRecord } from '../../services/customerGroupsService';
 import type { TaxSettings } from '../../services/taxSettingsService';
 import type { CheckoutSettings } from '../../services/checkoutSettingsService';
 import type { PrivacySettings } from '../../services/languagePrivacySettingsService';
+import type { InventorySettings } from '../../services/inventorySettingsService';
 import type {
   CompanyDetailsData,
   SettingsDemoState,
@@ -108,6 +109,11 @@ interface SettingsDetailScreenProps {
   privacySettingsError?: string | null;
   onRetryLoadPrivacySettings?: () => void;
   onSavePrivacySettings?: (settings: Partial<PrivacySettings>) => Promise<{ ok: boolean; error?: string }>;
+  inventorySettingsLoading?: boolean;
+  inventorySettingsSaving?: boolean;
+  inventorySettingsError?: string | null;
+  onRetryLoadInventorySettings?: () => void;
+  onSaveInventorySettings?: (settings: InventorySettings) => Promise<{ ok: boolean; error?: string }>;
   customerGroups?: CustomerGroupRecord[];
   customerGroupsLoading?: boolean;
   customerGroupsSaving?: boolean;
@@ -212,6 +218,11 @@ export function SettingsDetailScreen({
   privacySettingsError = null,
   onRetryLoadPrivacySettings,
   onSavePrivacySettings,
+  inventorySettingsLoading = false,
+  inventorySettingsSaving = false,
+  inventorySettingsError = null,
+  onRetryLoadInventorySettings,
+  onSaveInventorySettings,
   customerGroups = demoState.customerGroups,
   customerGroupsLoading = false,
   customerGroupsSaving = false,
@@ -1299,6 +1310,8 @@ export function SettingsDetailScreen({
           subtitle: 'Manage product stock rules and availability',
           body: (
             <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5 sm:p-6">
+              {inventorySettingsError && <div role="alert" className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">{inventorySettingsError} {onRetryLoadInventorySettings && <button type="button" onClick={onRetryLoadInventorySettings} className="ml-2 underline">Retry</button>}</div>}
+              {inventorySettingsLoading ? <p className="text-sm text-[#94A3B8]">Loading inventory settings...</p> : <>
               <div className="divide-y divide-[#162747]">
                 <SettingsToggleRow
                   label="Track Product Stock Quantity"
@@ -1342,9 +1355,8 @@ export function SettingsDetailScreen({
                 />
               </div>
 
-              <SettingsSaveFooter
-                onSave={() => showSaved('Inventory settings saved.')}
-              />
+              <SettingsSaveFooter disabled={inventorySettingsSaving || inventorySettingsLoading} onSave={async () => { if (!onSaveInventorySettings) return; const result = await onSaveInventorySettings({ trackInventory: demoState.trackInventory, hideOutOfStock: demoState.hideOutOfStock, lowStockThreshold: demoState.lowStockAlert }); if (result.ok) showSaved('Inventory preferences saved.'); else setLocalToast(result.error || 'Unable to save inventory settings.'); }} />
+              </>}
             </div>
           ),
         };
