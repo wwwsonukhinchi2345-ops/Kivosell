@@ -34,6 +34,7 @@ import { fetchOwnFacebookPixelSettings, saveOwnFacebookPixelSettings, type Faceb
 import { fetchOwnPaymentGatewayPreferences, saveOwnPaymentGatewayPreferences, type PaymentGatewayPreferences } from '../services/paymentGatewaySettingsService';
 import { fetchOwnCustomerGroups, createOwnCustomerGroup, deleteOwnCustomerGroup, type CustomerGroupRecord } from '../services/customerGroupsService';
 import { fetchOwnTaxSettings, saveOwnTaxSettings, type TaxSettings } from '../services/taxSettingsService';
+import { fetchOwnCheckoutSettings, saveOwnCheckoutSettings, type CheckoutSettings } from '../services/checkoutSettingsService';
 import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
 import type {
   CompanyDetailsData,
@@ -99,6 +100,9 @@ export function SettingsPage({
   const [taxSettingsLoading, setTaxSettingsLoading] = useState(false);
   const [taxSettingsSaving, setTaxSettingsSaving] = useState(false);
   const [taxSettingsError, setTaxSettingsError] = useState<string | null>(null);
+  const [checkoutSettingsLoading, setCheckoutSettingsLoading] = useState(false);
+  const [checkoutSettingsSaving, setCheckoutSettingsSaving] = useState(false);
+  const [checkoutSettingsError, setCheckoutSettingsError] = useState<string | null>(null);
 
   const loadCatalogueSettings = useCallback(async () => {
     setCatalogueSettingsLoading(true);
@@ -251,6 +255,25 @@ export function SettingsPage({
       paymentOnlineEnabled: res.settings.onlineEnabled,
       upiId: res.settings.upiId,
     }));
+    return { ok: true };
+  };
+
+  const loadCheckoutSettings = useCallback(async () => {
+    setCheckoutSettingsLoading(true);
+    setCheckoutSettingsError(null);
+    const res = await fetchOwnCheckoutSettings();
+    setCheckoutSettingsLoading(false);
+    if (!res.ok) { setCheckoutSettingsError(res.error || 'Unable to load checkout settings.'); return; }
+    setDemoState((prev) => ({ ...prev, requireEmailAtCheckout: res.settings.requireEmail, requirePinCode: res.settings.requirePinCode, allowOrderNotes: res.settings.allowOrderNotes, minOrderValue: res.settings.minimumOrderAmount }));
+  }, []);
+
+  const handleSaveCheckoutSettings = async (settings: CheckoutSettings): Promise<{ ok: boolean; error?: string }> => {
+    setCheckoutSettingsSaving(true);
+    setCheckoutSettingsError(null);
+    const res = await saveOwnCheckoutSettings(settings);
+    setCheckoutSettingsSaving(false);
+    if (!res.ok) { const message = res.error || 'Unable to save checkout settings.'; setCheckoutSettingsError(message); return { ok: false, error: message }; }
+    setDemoState((prev) => ({ ...prev, requireEmailAtCheckout: res.settings.requireEmail, requirePinCode: res.settings.requirePinCode, allowOrderNotes: res.settings.allowOrderNotes, minOrderValue: res.settings.minimumOrderAmount }));
     return { ok: true };
   };
 
@@ -409,8 +432,10 @@ export function SettingsPage({
       void loadCustomerGroups();
     } else if (activeOption === 'tax-settings') {
       void loadTaxSettings();
+    } else if (activeOption === 'checkout-settings') {
+      void loadCheckoutSettings();
     }
-  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences, loadCustomerGroups, loadTaxSettings]);
+  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences, loadCustomerGroups, loadTaxSettings, loadCheckoutSettings]);
 
   const handleSaveCatalogueSettings = async (payload: {
     showPrices: boolean;
@@ -547,6 +572,11 @@ export function SettingsPage({
         taxSettingsError={taxSettingsError}
         onRetryLoadTaxSettings={() => void loadTaxSettings()}
         onSaveTaxSettings={handleSaveTaxSettings}
+        checkoutSettingsLoading={checkoutSettingsLoading}
+        checkoutSettingsSaving={checkoutSettingsSaving}
+        checkoutSettingsError={checkoutSettingsError}
+        onRetryLoadCheckoutSettings={() => void loadCheckoutSettings()}
+        onSaveCheckoutSettings={handleSaveCheckoutSettings}
         customerGroups={customerGroups}
         customerGroupsLoading={customerGroupsLoading}
         customerGroupsSaving={customerGroupsSaving}

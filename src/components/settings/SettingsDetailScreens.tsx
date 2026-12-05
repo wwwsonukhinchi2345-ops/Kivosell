@@ -17,6 +17,7 @@ import type { CouponRecord } from '../../services/couponsService';
 import type { ShippingSettings } from '../../services/shippingSettingsService';
 import type { CustomerGroupRecord } from '../../services/customerGroupsService';
 import type { TaxSettings } from '../../services/taxSettingsService';
+import type { CheckoutSettings } from '../../services/checkoutSettingsService';
 import type {
   CompanyDetailsData,
   SettingsDemoState,
@@ -91,6 +92,11 @@ interface SettingsDetailScreenProps {
   taxSettingsError?: string | null;
   onRetryLoadTaxSettings?: () => void;
   onSaveTaxSettings?: (settings: TaxSettings) => Promise<{ ok: boolean; error?: string }>;
+  checkoutSettingsLoading?: boolean;
+  checkoutSettingsSaving?: boolean;
+  checkoutSettingsError?: string | null;
+  onRetryLoadCheckoutSettings?: () => void;
+  onSaveCheckoutSettings?: (settings: CheckoutSettings) => Promise<{ ok: boolean; error?: string }>;
   customerGroups?: CustomerGroupRecord[];
   customerGroupsLoading?: boolean;
   customerGroupsSaving?: boolean;
@@ -180,6 +186,11 @@ export function SettingsDetailScreen({
   taxSettingsError = null,
   onRetryLoadTaxSettings,
   onSaveTaxSettings,
+  checkoutSettingsLoading = false,
+  checkoutSettingsSaving = false,
+  checkoutSettingsError = null,
+  onRetryLoadCheckoutSettings,
+  onSaveCheckoutSettings,
   customerGroups = demoState.customerGroups,
   customerGroupsLoading = false,
   customerGroupsSaving = false,
@@ -1556,6 +1567,8 @@ export function SettingsDetailScreen({
           subtitle: 'Customize buyer checkout requirements',
           body: (
             <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5 sm:p-6">
+              {checkoutSettingsError && <div role="alert" className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">{checkoutSettingsError} {onRetryLoadCheckoutSettings && <button type="button" onClick={onRetryLoadCheckoutSettings} className="ml-2 underline">Retry</button>}</div>}
+              {checkoutSettingsLoading ? <p className="text-sm text-[#94A3B8]">Loading checkout settings...</p> : <>
               <div className="divide-y divide-[#162747]">
                 <SettingsToggleRow
                   label="Require Customer Email"
@@ -1610,9 +1623,8 @@ export function SettingsDetailScreen({
                 />
               </div>
 
-              <SettingsSaveFooter
-                onSave={() => showSaved('Checkout settings saved.')}
-              />
+              <SettingsSaveFooter disabled={checkoutSettingsSaving || checkoutSettingsLoading} onSave={async () => { if (!onSaveCheckoutSettings) return; const result = await onSaveCheckoutSettings({ requireEmail: demoState.requireEmailAtCheckout, requirePinCode: demoState.requirePinCode, allowOrderNotes: demoState.allowOrderNotes, minimumOrderAmount: demoState.minOrderValue }); if (result.ok) showSaved('Checkout settings saved.'); else setLocalToast(result.error || 'Unable to save checkout settings.'); }} />
+              </>}
             </div>
           ),
         };
