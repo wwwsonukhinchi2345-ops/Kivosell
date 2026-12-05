@@ -33,7 +33,6 @@ import {
   listPendingTeamInvitesViaFunction,
 } from './services/teamAccessService';
 import type {
-  AuthProvider,
   AuthSubmissionPayload,
   OtpFlowMode,
   OtpVerificationPayload,
@@ -228,8 +227,6 @@ export default function App() {
   const [authSheetMode, setAuthSheetMode] = useState<AuthSheetMode>(null);
   const authSheetModeRef = useRef<AuthSheetMode>(authSheetMode);
   authSheetModeRef.current = authSheetMode;
-  const [authenticatingProvider, setAuthenticatingProvider] =
-    useState<AuthProvider | null>(null);
   const [otpMode, setOtpMode] = useState<OtpFlowMode>('signup');
   const [authPayload, setAuthPayload] = useState<AuthSubmissionPayload | null>(
     null
@@ -248,13 +245,9 @@ export default function App() {
     otherProductCategory: '',
     resellerCount: null,
   });
-  const authTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
-      if (authTimerRef.current !== null) {
-        window.clearTimeout(authTimerRef.current);
-      }
     };
   }, []);
 
@@ -554,51 +547,6 @@ export default function App() {
     }
     setSessionOrigin('login');
     setActiveScreen('dashboard');
-  };
-
-  const startSimulatedAuth = (
-    flowMode: 'signup' | 'login',
-    provider: AuthProvider
-  ) => {
-    if (authenticatingProvider) return;
-    if (authTimerRef.current !== null) {
-      window.clearTimeout(authTimerRef.current);
-    }
-
-    setAuthenticatingProvider(provider);
-
-    authTimerRef.current = window.setTimeout(() => {
-      const simulatedNationalNumber =
-        provider === 'truecaller' ? '9876543210' : '9820198201';
-
-      setAuthenticatingProvider(null);
-      setAuthSheetMode(null);
-      setSessionOrigin(flowMode);
-      if (flowMode === 'login') {
-        setLoginOtpOrigin('sheet');
-      } else {
-        setHasCompletedOnboarding(false);
-      }
-      setVerifiedAuth(null);
-      setOtpMode(flowMode);
-      setAuthPayload({
-        companyName: flowMode === 'signup' ? signupValues.companyName.trim() : '',
-        dialCode: DEFAULT_DIAL_CODE,
-        nationalNumber: simulatedNationalNumber,
-        e164Phone: `${DEFAULT_DIAL_CODE}${simulatedNationalNumber}`,
-        deliveryMode: 'simulated',
-        provider,
-      });
-      setActiveScreen('otp');
-    }, 600);
-  };
-
-  const handleSheetWhatsApp = (mode: 'signup' | 'signin') => {
-    startSimulatedAuth(mode === 'signup' ? 'signup' : 'login', 'whatsapp');
-  };
-
-  const handleSheetTruecaller = (mode: 'signup' | 'signin') => {
-    startSimulatedAuth(mode === 'signup' ? 'signup' : 'login', 'truecaller');
   };
 
   const handleLoginToOtp = (
@@ -935,16 +883,11 @@ export default function App() {
 
       <AuthBottomSheet
         mode={authSheetMode}
-        authenticatingProvider={authenticatingProvider}
         initialCompanyName={signupValues.companyName}
         pendingCompanyName={pendingCompanyName}
         onClose={() => {
-          if (!authenticatingProvider) {
-            setAuthSheetMode(null);
-          }
+          setAuthSheetMode(null)
         }}
-        onSelectWhatsApp={handleSheetWhatsApp}
-        onSelectTruecaller={handleSheetTruecaller}
         onEmailAuthSuccess={handleEmailAuthSuccess}
         onPendingConfirmationCreated={({ companyName }) => {
           if (companyName) {
