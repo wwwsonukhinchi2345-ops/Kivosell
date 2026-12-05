@@ -231,6 +231,8 @@ export function SettingsPage({
       void loadResellerChannelSettings();
     } else if (activeOption === 'custom-fields') {
       void loadCustomFields();
+    } else if (activeOption === 'coupons') {
+      void loadCoupons();
     }
   }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons]);
 
@@ -341,6 +343,14 @@ export function SettingsPage({
         onUpdateCustomFields={setCustomFields}
         onCreateCustomField={handleCreateCustomField}
         onSaveCustomFields={handleSaveCustomFields}
+        coupons={coupons}
+        couponsLoading={couponsLoading}
+        couponsSaving={couponsSaving}
+        couponsError={couponsError}
+        onRetryLoadCoupons={() => void loadCoupons()}
+        onUpdateCoupons={setCoupons}
+        onCreateCoupon={handleCreateCoupon}
+        onSaveCoupons={handleSaveCoupons}
       />
     );
   }
