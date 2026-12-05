@@ -278,9 +278,15 @@ async function createApp() {
       return;
     }
 
-    const delivery = await sendMetaWhatsAppOtp(phone.trim(), otp);
-    if (!delivery.ok) {
-      // Avoid returning provider response details or OTP-related data to Auth logs.
+    try {
+      const delivery = await sendMetaWhatsAppOtp(phone.trim(), otp);
+      if (!delivery.ok) {
+        // Avoid returning provider response details or OTP-related data to Auth logs.
+        res.set('Retry-After', 'true');
+        res.status(503).json({ error: 'WhatsApp message delivery is temporarily unavailable.' });
+        return;
+      }
+    } catch {
       res.set('Retry-After', 'true');
       res.status(503).json({ error: 'WhatsApp message delivery is temporarily unavailable.' });
       return;
