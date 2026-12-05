@@ -1328,9 +1328,9 @@ export function recordGatewayCheckoutFailure(
   const db = getDb();
   const row = db
     .prepare(
-      `SELECT * FROM payment_transactions WHERE id = ? AND business_id = ?`
+      `SELECT * FROM payment_transactions WHERE id = ? AND business_id = ? AND payment_link_id = ?`
     )
-    .get(transactionId, businessId) as Record<string, unknown> | undefined;
+    .get(transactionId, businessId, paymentLinkId) as Record<string, unknown> | undefined;
 
   if (!row) return null;
   const prevStatus = String(row.status);
