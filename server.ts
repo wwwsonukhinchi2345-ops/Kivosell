@@ -5,6 +5,13 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createClient } from '@supabase/supabase-js';
+import {
+  hashOtp,
+  isAllowedTruecallerEndpoint,
+  isValidE164Phone,
+  isValidFlowMode,
+  verifyOtpHash,
+} from './server/authSecurity.ts';
 import { createServer as createViteServer } from 'vite';
 import {
   cancelPaymentLinkRecord,
@@ -83,40 +90,7 @@ interface TruecallerSession {
 const otpStore = new Map<string, OtpRecord>();
 const truecallerStore = new Map<string, TruecallerSession>();
 
-function isValidE164Phone(phone: unknown): phone is string {
-  return typeof phone === 'string' && /^\+[1-9]\d{7,14}$/.test(phone.trim());
-}
 
-function isValidFlowMode(
-  mode: unknown
-): mode is 'signup' | 'login' | 'recovery' {
-  return mode === 'signup' || mode === 'login' || mode === 'recovery';
-}
-
-function hashOtp(otp: string, salt: string): string {
-  return crypto.scryptSync(otp, salt, 32).toString('hex');
-}
-
-function verifyOtpHash(otp: string, salt: string, expectedHex: string): boolean {
-  const actual = Buffer.from(hashOtp(otp, salt), 'hex');
-  const expected = Buffer.from(expectedHex, 'hex');
-  if (actual.length !== expected.length) return false;
-  return crypto.timingSafeEqual(actual, expected);
-}
-
-function isAllowedTruecallerEndpoint(rawUrl: unknown): rawUrl is string {
-  if (typeof rawUrl !== 'string') return false;
-  try {
-    const parsed = new URL(rawUrl);
-    return (
-      parsed.protocol === 'https:' &&
-      (parsed.hostname === 'truecaller.com' ||
-        parsed.hostname.endsWith('.truecaller.com'))
-    );
-  } catch {
-    return false;
-  }
-}
 
 async function sendMetaWhatsAppOtp(
   toPhoneE164: string,
