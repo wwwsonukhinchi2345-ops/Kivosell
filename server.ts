@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 import {
   cancelPaymentLinkRecord,
@@ -210,7 +210,7 @@ function deriveAuthorizedBusinessId(company: { phone_number?: string | null; com
   return normalizeBusinessId(`biz_${companyName || 'default-merchant'}`);
 }
 
-async function authenticateMerchantCompany(req: Request, res: Response, next: (error?: unknown) => void): Promise<void> {
+async function authenticateMerchantCompany(req: Request, res: Response, next: NextFunction): Promise<void> {
   if (!isMerchantScopedApiPath(req.path)) { next(); return; }
   const authorization = req.get('authorization') || '';
   const tokenMatch = authorization.match(/^Bearer\\s+(.+)$/i);
