@@ -109,6 +109,15 @@ function getDb(): DatabaseSync {
       FOREIGN KEY (payment_link_id) REFERENCES payment_links(id) ON DELETE SET NULL
     );
 
+    CREATE TABLE IF NOT EXISTS payment_refund_events (
+      id TEXT PRIMARY KEY,
+      business_id TEXT NOT NULL,
+      transaction_id TEXT NOT NULL,
+      amount REAL NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (transaction_id) REFERENCES payment_transactions(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS payment_status_history (
       id TEXT PRIMARY KEY,
       business_id TEXT NOT NULL,
@@ -1158,6 +1167,7 @@ export function processVerifiedWebhookEvent(params: {
   paymentMethod?: string;
   failureReason?: string;
   refundAmount?: number;
+  gatewayRefundId?: string;
 }): { ok: true; status: string } | { ok: false; statusCode: number; message: string } {
   const webhookSecret =
     process.env.PAYMENT_WEBHOOK_SECRET?.trim() ||
@@ -1303,28 +1313,49 @@ export function processVerifiedWebhookEvent(params: {
     params.event === 'payment.refunded' ||
     params.event === 'charge.refunded'
   ) {
+    const totalAmount = Math.max(0, Number(row.amount ?? 0));
     const refundAmt =
       typeof params.refundAmount === 'number' && params.refundAmount > 0
-        ? params.refundAmount
-        : Number(row.amount ?? 0);
+        ? Math.min(params.refundAmount, totalAmount)
+        : totalAmount;
+
+    if (params.event === 'refund.processed' && params.gatewayRefundId?.trim()) {
+      db.prepare(
+        `INSERT OR IGNORE INTO payment_refund_events
+         (id, business_id, transaction_id, amount, created_at)
+         VALUES (?, ?, ?, ?, ?)`
+      ).run(params.gatewayRefundId.trim(), businessId, txId, refundAmt, now);
+    } else {
+      db.prepare(
+        `INSERT OR IGNORE INTO payment_refund_events
+         (id, business_id, transaction_id, amount, created_at)
+         VALUES (?, ?, ?, ?, ?)`
+      ).run(`legacy-${txId}-${refundAmt}`, businessId, txId, refundAmt, now);
+    }
+
+    const refundedAmountRow = db
+      .prepare(`SELECT COALESCE(SUM(amount), 0) AS total FROM payment_refund_events WHERE transaction_id = ? AND business_id = ?`)
+      .get(txId, businessId) as { total: number };
+    const totalRefunded = Math.min(totalAmount, Number(refundedAmountRow.total ?? 0));
+    const nextStatus = totalRefunded >= totalAmount ? 'Refunded' : prevStatus;
 
     db.prepare(
       `UPDATE payment_transactions
-       SET status = 'Refunded', refunded_amount = ?, updated_at = ?
+       SET status = ?, refunded_amount = ?, updated_at = ?
        WHERE id = ? AND business_id = ?`
-    ).run(refundAmt, now, txId, businessId);
+    ).run(nextStatus, totalRefunded, now, txId, businessId);
 
     recordStatusHistory(db, {
       businessId,
       entityType: 'transaction',
       entityId: txId,
       previousStatus: prevStatus,
-      newStatus: 'Refunded',
+      newStatus: nextStatus,
       source: 'gateway_webhook',
-      note: `Refund processed for ${refundAmt}.`,
+      note: `Refund received: ${refundAmt}; total refunded: ${totalRefunded}.`,
     });
 
-    return { ok: true, status: 'Refunded' };
+    return { ok: true, status: nextStatus };
   }
 
   return { ok: false, statusCode: 400, message: `Unsupported webhook event: ${params.event}` };
