@@ -65,9 +65,6 @@ function getDb(): DatabaseSync {
       updated_at TEXT NOT NULL
     );
 
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_cat_labels_biz_name
-      ON catalogue_labels(business_id, LOWER(name));
-
     CREATE TABLE IF NOT EXISTS catalogue_label_assignments (
       id TEXT PRIMARY KEY,
       business_id TEXT NOT NULL,
@@ -78,6 +75,9 @@ function getDb(): DatabaseSync {
       FOREIGN KEY (catalogue_id) REFERENCES catalogues(id) ON DELETE CASCADE,
       FOREIGN KEY (label_id) REFERENCES catalogue_labels(id) ON DELETE CASCADE
     );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_cat_labels_biz_name
+      ON catalogue_labels(business_id, LOWER(name));
 
     CREATE INDEX IF NOT EXISTS idx_catalogues_biz_updated
       ON catalogues(business_id, updated_at DESC);
@@ -262,7 +262,6 @@ export function createOrUpdateCatalogueForBusiness(
       now
     );
 
-    // Sync products cleanly
     db.prepare(`DELETE FROM catalogue_products WHERE catalogue_id = ? AND business_id = ?`).run(
       catId,
       businessId
@@ -291,7 +290,6 @@ export function createOrUpdateCatalogueForBusiness(
       );
     }
 
-    // Sync label assignments safely (verify labels belong to the same business; avoid duplicates)
     if (Array.isArray(payload.labelIds)) {
       db.prepare(
         `DELETE FROM catalogue_label_assignments WHERE catalogue_id = ? AND business_id = ?`
@@ -336,7 +334,6 @@ export function bootstrapCataloguesAndLabels(
   const existingState = listCataloguesAndLabelsForBusiness(businessId);
   const now = nowIso();
 
-  // Only seed incoming localStorage items when the business DB has zero records yet
   if (existingState.labels.length === 0 && incomingLabels.length > 0) {
     for (const lbl of incomingLabels) {
       const cleanName = (lbl.name || '').trim().slice(0, 40);
@@ -664,24 +661,28 @@ export function getPublicCatalogueBySlug(slug: string): {
   const cleanSlug = slug.trim();
   if (!cleanSlug) return null;
 
+  // Only explicitly published catalogues may be served to anonymous visitors.
+  // Keep the publication check in the lookup itself so unpublished records never
+  // increment public view counts or reach the public response mapper.
   const row = db
-    .prepare(`SELECT * FROM catalogues WHERE public_slug = ?`)
+    .prepare(
+      `SELECT * FROM catalogues WHERE public_slug = ? AND is_published_to_homepage = 1`
+    )
     .get(cleanSlug) as Record<string, unknown> | undefined;
 
   if (!row) return null;
 
-  // Increment real public view counter cleanly
-  db.prepare(`UPDATE catalogues SET visitor_count = visitor_count + 1 WHERE id = ?`).run(
+  db.prepare(`UPDATE catalogues SET visitor_count = visitor_count + 1 WHERE id = ? AND is_published_to_homepage = 1`).run(
     String(row.id)
   );
 
   const refreshed = db
-    .prepare(`SELECT * FROM catalogues WHERE id = ?`)
-    .get(String(row.id)) as Record<string, unknown>;
+    .prepare(`SELECT * FROM catalogues WHERE id = ? AND is_published_to_homepage = 1`)
+    .get(String(row.id)) as Record<string, unknown> | undefined;
+
+  if (!refreshed) return null;
 
   const mappedCatalogue = mapCatalogueRow(db, refreshed);
-  // Public catalogue pages only need storefront content. Do not expose internal
-  // tenant identifiers or merchant-only label assignment IDs to anonymous visitors.
   const { businessId: _businessId, labelIds: _labelIds, ...publicCatalogue } = mappedCatalogue;
 
   return {
