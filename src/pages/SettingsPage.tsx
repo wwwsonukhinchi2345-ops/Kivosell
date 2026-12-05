@@ -283,9 +283,11 @@ export function SettingsPage({
     if(!res.ok){setPrivacySettingsError(res.error||'Unable to load privacy settings.');return;}
     setDemoState(prev=>({...prev,storeVisibility:res.settings.visibility,hideFromSearchEngines:res.settings.hideFromSearchEngines,dataRetentionDays:res.settings.dataRetentionDays}));
   },[]);
-  const handleSavePrivacySettings = async (settings:PrivacySettings):Promise<{ok:boolean;error?:string}> => {
+  const handleSavePrivacySettings = async (settings:Partial<PrivacySettings>):Promise<{ok:boolean;error?:string}> => {
     setPrivacySettingsSaving(true);setPrivacySettingsError(null);
-    const res=await saveOwnPrivacySettings(settings);setPrivacySettingsSaving(false);
+    const current=await fetchOwnPrivacySettings();
+    if(!current.ok){setPrivacySettingsSaving(false);const message=current.error||'Unable to load existing privacy preferences.';setPrivacySettingsError(message);return {ok:false,error:message};}
+    const res=await saveOwnPrivacySettings({...current.settings,...settings});setPrivacySettingsSaving(false);
     if(!res.ok){const message=res.error||'Unable to save privacy settings.';setPrivacySettingsError(message);return {ok:false,error:message};}
     setDemoState(prev=>({...prev,storeVisibility:res.settings.visibility,hideFromSearchEngines:res.settings.hideFromSearchEngines,dataRetentionDays:res.settings.dataRetentionDays}));return {ok:true};
   };
