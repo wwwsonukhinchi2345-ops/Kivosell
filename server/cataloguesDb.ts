@@ -679,8 +679,13 @@ export function getPublicCatalogueBySlug(slug: string): {
     .prepare(`SELECT * FROM catalogues WHERE id = ?`)
     .get(String(row.id)) as Record<string, unknown>;
 
+  const mappedCatalogue = mapCatalogueRow(db, refreshed);
+  // Public catalogue pages only need storefront content. Do not expose internal
+  // tenant identifiers or merchant-only label assignment IDs to anonymous visitors.
+  const { businessId: _businessId, labelIds: _labelIds, ...publicCatalogue } = mappedCatalogue;
+
   return {
     businessName: String(refreshed.business_name || 'KivoSell Merchant'),
-    catalogue: mapCatalogueRow(db, refreshed),
+    catalogue: publicCatalogue,
   };
 }
