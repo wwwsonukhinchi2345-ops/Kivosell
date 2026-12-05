@@ -613,7 +613,7 @@ export default function App() {
     setVerifiedAuth(verificationPayload);
 
     if (verificationPayload.mode === 'signup') {
-      let companyResult;
+      let companyResult: Awaited<ReturnType<typeof ensureCompanyForUser>>;
       try {
         companyResult = await ensureCompanyForUser(verificationPayload.companyName);
       } catch {
