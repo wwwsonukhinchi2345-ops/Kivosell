@@ -1326,11 +1326,18 @@ export function processVerifiedWebhookEvent(params: {
          VALUES (?, ?, ?, ?, ?)`
       ).run(params.gatewayRefundId.trim(), businessId, txId, refundAmt, now);
     } else {
+      // Older provider events may omit a refund ID. Hash the signed raw
+      // webhook payload so retries deduplicate, while distinct same-amount
+      // partial refunds remain separate accounting events.
+      const legacyRefundEventId = `legacy-${crypto
+        .createHash('sha256')
+        .update(params.rawBody)
+        .digest('hex')}`;
       db.prepare(
         `INSERT OR IGNORE INTO payment_refund_events
          (id, business_id, transaction_id, amount, created_at)
          VALUES (?, ?, ?, ?, ?)`
-      ).run(`legacy-${txId}-${refundAmt}`, businessId, txId, refundAmt, now);
+      ).run(legacyRefundEventId, businessId, txId, refundAmt, now);
     }
 
     const refundedAmountRow = db
