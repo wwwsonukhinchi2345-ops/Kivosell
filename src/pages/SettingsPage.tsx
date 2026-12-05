@@ -23,6 +23,12 @@ import {
   type CustomFieldRecord,
   type CustomFieldUiType,
 } from '../services/customFieldsService';
+import {
+  createOwnCoupon,
+  fetchOwnCoupons,
+  saveOwnCouponStatuses,
+  type CouponRecord,
+} from '../services/couponsService';
 import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
 import type {
   CompanyDetailsData,
@@ -67,6 +73,10 @@ export function SettingsPage({
   const [customFieldsSaving, setCustomFieldsSaving] = useState(false);
   const [customFieldsError, setCustomFieldsError] = useState<string | null>(null);
   const [customFields, setCustomFields] = useState<CustomFieldRecord[]>([]);
+  const [couponsLoading, setCouponsLoading] = useState(false);
+  const [couponsSaving, setCouponsSaving] = useState(false);
+  const [couponsError, setCouponsError] = useState<string | null>(null);
+  const [coupons, setCoupons] = useState<CouponRecord[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const loadCatalogueSettings = useCallback(async () => {
@@ -134,6 +144,50 @@ export function SettingsPage({
     setCustomFields(res.fields);
   }, []);
 
+  const loadCoupons = useCallback(async () => {
+    setCouponsLoading(true);
+    setCouponsError(null);
+    const res = await fetchOwnCoupons();
+    setCouponsLoading(false);
+    if (!res.ok) {
+      setCouponsError(res.error || 'Unable to load coupons from Supabase.');
+      return;
+    }
+    setCoupons(res.coupons);
+  }, []);
+
+  const handleCreateCoupon = async (payload: {
+    code: string;
+    discountPercent: number | string;
+    minOrderAmount: number | string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    setCouponsSaving(true);
+    setCouponsError(null);
+    const res = await createOwnCoupon(payload);
+    setCouponsSaving(false);
+    if (!res.ok) {
+      const message = res.error || 'Unable to create coupon.';
+      setCouponsError(message);
+      return { ok: false, error: message };
+    }
+    setCoupons(res.coupons);
+    return { ok: true };
+  };
+
+  const handleSaveCoupons = async (): Promise<{ ok: boolean; error?: string }> => {
+    setCouponsSaving(true);
+    setCouponsError(null);
+    const res = await saveOwnCouponStatuses(coupons);
+    setCouponsSaving(false);
+    if (!res.ok) {
+      const message = res.error || 'Unable to save coupon statuses.';
+      setCouponsError(message);
+      return { ok: false, error: message };
+    }
+    setCoupons(res.coupons);
+    return { ok: true };
+  };
+
   const handleCreateCustomField = async (payload: {
     label: string;
     type: CustomFieldUiType;
@@ -177,8 +231,10 @@ export function SettingsPage({
       void loadResellerChannelSettings();
     } else if (activeOption === 'custom-fields') {
       void loadCustomFields();
+    } else if (activeOption === 'coupons') {
+      void loadCoupons();
     }
-  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields]);
+  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons]);
 
   const handleSaveCatalogueSettings = async (payload: {
     showPrices: boolean;
@@ -287,6 +343,14 @@ export function SettingsPage({
         onUpdateCustomFields={setCustomFields}
         onCreateCustomField={handleCreateCustomField}
         onSaveCustomFields={handleSaveCustomFields}
+        coupons={coupons}
+        couponsLoading={couponsLoading}
+        couponsSaving={couponsSaving}
+        couponsError={couponsError}
+        onRetryLoadCoupons={() => void loadCoupons()}
+        onUpdateCoupons={setCoupons}
+        onCreateCoupon={handleCreateCoupon}
+        onSaveCoupons={handleSaveCoupons}
       />
     );
   }
