@@ -642,14 +642,13 @@ export async function fetchPublicCatalogueWithSettings(
   }
 
   const res = await fetchPublicCatalogue(slug);
-  const ownSettingsRes = await fetchOwnCatalogueSettings();
+  // The legacy public API does not identify the catalogue owner's settings
+  // record. Never apply the current viewer's private workspace settings here.
   return {
     businessName: res.businessName || 'KivoSell Store',
     catalogue: res.catalogue,
-    catalogueSettings: ownSettingsRes.ok
-      ? ownSettingsRes.settings
-      : { ...DEFAULT_CATALOGUE_SETTINGS },
-    companyId: ownSettingsRes.companyId ?? null,
+    catalogueSettings: { ...DEFAULT_CATALOGUE_SETTINGS },
+    companyId: null,
   };
 }
 
