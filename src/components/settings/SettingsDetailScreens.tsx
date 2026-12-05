@@ -583,8 +583,8 @@ export function SettingsDetailScreen({
                     }
                     className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#1E355E] bg-[#0D1729] px-3 text-xs font-semibold text-[#00C6E8] hover:border-[#00C6E8]/60"
                   >
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Follow</span>
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Copy Handle</span>
                   </button>
                 </div>
               ))}
@@ -928,8 +928,6 @@ export function SettingsDetailScreen({
                 </button>
               </div>
 
-              {reportError && <p role="alert" className="text-sm text-rose-300">{reportError}</p>}
-              {reportLoading && <p className="text-xs text-[#94A3B8]">Loading report data…</p>}
               {reportError && <p role="alert" className="text-sm text-rose-300">{reportError}</p>}
               {reportLoading && <p className="text-xs text-[#94A3B8]">Loading report data…</p>}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
