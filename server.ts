@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { createClient } from '@supabase/supabase-js';
 import { createServer as createViteServer } from 'vite';
 import {
   cancelPaymentLinkRecord,
@@ -38,6 +39,7 @@ import {
 import {
   getSupabaseServerClient,
   getSupabaseStatusSummary,
+  readSupabaseEnvConfig,
   readPublicAppUrl,
   readSupabaseEnvConfig,
   verifySupabaseConnection,
@@ -230,7 +232,16 @@ async function authenticateMerchantCompany(req: Request, res: Response, next: Ne
       res.status(401).json({ ok: false, message: 'Your session is invalid or expired. Please sign in again.' });
       return;
     }
-    const { data: company, error: companyError } = await supabase.from('Companies')
+    const config = readSupabaseEnvConfig();
+    if (!config) {
+      res.status(503).json({ ok: false, message: 'Company authentication service is not configured.' });
+      return;
+    }
+    const userScopedClient = createClient(config.url, config.publishableKey, {
+      global: { headers: { Authorization: `Bearer ${tokenMatch[1].trim()}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: company, error: companyError } = await userScopedClient.from('Companies')
       .select('phone_number, company_name, name').eq('user_id', authData.user.id).limit(1).maybeSingle();
     if (companyError || !company) {
       res.status(403).json({ ok: false, message: 'No company is linked to this signed-in account.' });
