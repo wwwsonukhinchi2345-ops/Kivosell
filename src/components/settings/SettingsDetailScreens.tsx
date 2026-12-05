@@ -1126,7 +1126,7 @@ export function SettingsDetailScreen({
                       { id: 'flat', label: 'Flat Rate' },
                       { id: 'threshold', label: 'Order Threshold' },
                     ] as const).map((mode) => (
-                      <button key={mode.id} type="button" onClick={() => onUpdateDemoState((prev) => ({ ...prev, shippingMode: mode.id }))} className={\`min-h-[46px] rounded-xl border px-3 text-sm font-semibold transition-colors \${demoState.shippingMode === mode.id ? 'border-[#00C6E8] bg-gradient-to-r from-[#1261FF]/25 to-[#00C6E8]/20 text-white' : 'border-[#1E355E] bg-[#081020] text-[#94A3B8] hover:text-white'}\`}>
+                      <button key={mode.id} type="button" onClick={() => onUpdateDemoState((prev) => ({ ...prev, shippingMode: mode.id }))} className={`min-h-[46px] rounded-xl border px-3 text-sm font-semibold transition-colors ${demoState.shippingMode === mode.id ? 'border-[#00C6E8] bg-gradient-to-r from-[#1261FF]/25 to-[#00C6E8]/20 text-white' : 'border-[#1E355E] bg-[#081020] text-[#94A3B8] hover:text-white'}`}>
                         {mode.label}
                       </button>
                     ))}
