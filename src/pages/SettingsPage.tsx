@@ -35,6 +35,7 @@ import { fetchOwnPaymentGatewayPreferences, saveOwnPaymentGatewayPreferences, ty
 import { fetchOwnCustomerGroups, createOwnCustomerGroup, deleteOwnCustomerGroup, type CustomerGroupRecord } from '../services/customerGroupsService';
 import { fetchOwnTaxSettings, saveOwnTaxSettings, type TaxSettings } from '../services/taxSettingsService';
 import { fetchOwnLanguageSettings, saveOwnLanguageSettings, fetchOwnPrivacySettings, saveOwnPrivacySettings, type PrivacySettings } from '../services/languagePrivacySettingsService';
+import { fetchOwnInventorySettings, saveOwnInventorySettings, type InventorySettings } from '../services/inventorySettingsService';
 import { fetchOwnCheckoutSettings, saveOwnCheckoutSettings, type CheckoutSettings } from '../services/checkoutSettingsService';
 import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
 import type {
@@ -107,6 +108,9 @@ export function SettingsPage({
   const [privacySettingsLoading,setPrivacySettingsLoading]=useState(false);
   const [privacySettingsSaving,setPrivacySettingsSaving]=useState(false);
   const [privacySettingsError,setPrivacySettingsError]=useState<string|null>(null);
+  const [inventorySettingsLoading,setInventorySettingsLoading]=useState(false);
+  const [inventorySettingsSaving,setInventorySettingsSaving]=useState(false);
+  const [inventorySettingsError,setInventorySettingsError]=useState<string|null>(null);
   const [checkoutSettingsLoading, setCheckoutSettingsLoading] = useState(false);
   const [checkoutSettingsSaving, setCheckoutSettingsSaving] = useState(false);
   const [checkoutSettingsError, setCheckoutSettingsError] = useState<string | null>(null);
@@ -263,6 +267,19 @@ export function SettingsPage({
       upiId: res.settings.upiId,
     }));
     return { ok: true };
+  };
+
+  const loadInventorySettings = useCallback(async () => {
+    setInventorySettingsLoading(true);setInventorySettingsError(null);
+    const res=await fetchOwnInventorySettings();setInventorySettingsLoading(false);
+    if(!res.ok){setInventorySettingsError(res.error||'Unable to load inventory settings.');return;}
+    setDemoState(prev=>({...prev,trackInventory:res.settings.trackInventory,hideOutOfStock:res.settings.hideOutOfStock,lowStockAlert:res.settings.lowStockThreshold}));
+  },[]);
+  const handleSaveInventorySettings = async (settings:InventorySettings):Promise<{ok:boolean;error?:string}> => {
+    setInventorySettingsSaving(true);setInventorySettingsError(null);
+    const res=await saveOwnInventorySettings(settings);setInventorySettingsSaving(false);
+    if(!res.ok){const message=res.error||'Unable to save inventory settings.';setInventorySettingsError(message);return {ok:false,error:message};}
+    setDemoState(prev=>({...prev,trackInventory:res.settings.trackInventory,hideOutOfStock:res.settings.hideOutOfStock,lowStockAlert:res.settings.lowStockThreshold}));return {ok:true};
   };
 
   const loadLanguageSettings = useCallback(async () => {
@@ -472,8 +489,10 @@ export function SettingsPage({
       void loadLanguageSettings();
     } else if (activeOption === 'privacy-settings') {
       void loadPrivacySettings();
+    } else if (activeOption === 'inventory-settings') {
+      void loadInventorySettings();
     }
-  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences, loadCustomerGroups, loadTaxSettings, loadCheckoutSettings, loadLanguageSettings, loadPrivacySettings]);
+  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences, loadCustomerGroups, loadTaxSettings, loadCheckoutSettings, loadLanguageSettings, loadPrivacySettings, loadInventorySettings]);
 
   const handleSaveCatalogueSettings = async (payload: {
     showPrices: boolean;
@@ -625,6 +644,11 @@ export function SettingsPage({
         privacySettingsError={privacySettingsError}
         onRetryLoadPrivacySettings={() => void loadPrivacySettings()}
         onSavePrivacySettings={handleSavePrivacySettings}
+        inventorySettingsLoading={inventorySettingsLoading}
+        inventorySettingsSaving={inventorySettingsSaving}
+        inventorySettingsError={inventorySettingsError}
+        onRetryLoadInventorySettings={() => void loadInventorySettings()}
+        onSaveInventorySettings={handleSaveInventorySettings}
         customerGroups={customerGroups}
         customerGroupsLoading={customerGroupsLoading}
         customerGroupsSaving={customerGroupsSaving}
