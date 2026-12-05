@@ -613,7 +613,13 @@ export default function App() {
     setVerifiedAuth(verificationPayload);
 
     if (verificationPayload.mode === 'signup') {
-      const companyResult = await ensureCompanyForUser(verificationPayload.companyName);
+      let companyResult: Awaited<ReturnType<typeof ensureCompanyForUser>>;
+      try {
+        companyResult = await ensureCompanyForUser(verificationPayload.companyName);
+      } catch {
+        companyResult = { ok: false, company: null };
+      }
+
       if (!companyResult.ok) {
         await signOutSupabase();
         setSupabaseUser(null);
@@ -623,6 +629,17 @@ export default function App() {
         setActiveScreen('signup');
         return;
       }
+
+      // Supabase OTP signup can also authenticate a phone number that already
+      // belongs to an account. Reusing its existing company must not restart
+      // first-time onboarding or overwrite the owner's existing business flow.
+      if (!companyResult.created && companyResult.company) {
+        setPendingCompanyName('');
+        setSessionOrigin('login');
+        setActiveScreen('dashboard');
+        return;
+      }
+
       setSessionOrigin('signup');
       setHasCompletedOnboarding(false);
       setActiveScreen('auth-success');
