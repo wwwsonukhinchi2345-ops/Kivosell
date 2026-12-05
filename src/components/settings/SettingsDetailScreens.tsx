@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import type { CustomFieldRecord, CustomFieldUiType } from '../../services/customFieldsService';
+import type { CouponRecord } from '../../services/couponsService';
 import type {
   CompanyDetailsData,
   SettingsDemoState,
@@ -59,6 +60,14 @@ interface SettingsDetailScreenProps {
   onUpdateCustomFields?: (fields: CustomFieldRecord[]) => void;
   onCreateCustomField?: (payload: { label: string; type: CustomFieldUiType }) => Promise<{ ok: boolean; error?: string }>;
   onSaveCustomFields?: () => Promise<{ ok: boolean; error?: string }>;
+  coupons?: CouponRecord[];
+  couponsLoading?: boolean;
+  couponsSaving?: boolean;
+  couponsError?: string | null;
+  onRetryLoadCoupons?: () => void;
+  onUpdateCoupons?: (coupons: CouponRecord[]) => void;
+  onCreateCoupon?: (payload: { code: string; discountPercent: number | string; minOrderAmount: number | string }) => Promise<{ ok: boolean; error?: string }>;
+  onSaveCoupons?: () => Promise<{ ok: boolean; error?: string }>;
 }
 
 const LANGUAGES = [
@@ -113,6 +122,14 @@ export function SettingsDetailScreen({
   onUpdateCustomFields,
   onCreateCustomField,
   onSaveCustomFields,
+  coupons = [],
+  couponsLoading = false,
+  couponsSaving = false,
+  couponsError = null,
+  onRetryLoadCoupons,
+  onUpdateCoupons,
+  onCreateCoupon,
+  onSaveCoupons,
 }: SettingsDetailScreenProps) {
   const [localToast, setLocalToast] = useState<string | null>(null);
 
@@ -1166,93 +1183,46 @@ export function SettingsDetailScreen({
           subtitle: 'Manage storefront promo codes and discounts',
           body: (
             <div className="space-y-5">
-              <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5">
-                <h2 className="font-display text-base font-bold text-white">
-                  Store Coupons ({demoState.coupons.length})
-                </h2>
-                <div className="mt-2 divide-y divide-[#162747]">
-                  {demoState.coupons.map((coupon) => (
-                    <SettingsToggleRow
-                      key={coupon.id}
-                      label={`${coupon.code} — ${coupon.discountPercent}% OFF`}
-                      description={`Minimum order ₹${coupon.minOrderAmount}`}
-                      checked={coupon.active}
-                      onChange={(val) =>
-                        onUpdateDemoState((prev) => ({
-                          ...prev,
-                          coupons: prev.coupons.map((c) =>
-                            c.id === coupon.id ? { ...c, active: val } : c
-                          ),
-                        }))
-                      }
-                    />
-                  ))}
+              {couponsError && (
+                <div role="alert" className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
+                  <p>{couponsError}</p>
+                  {onRetryLoadCoupons && <button type="button" onClick={onRetryLoadCoupons} className="mt-2 font-semibold underline">Try again</button>}
                 </div>
-                <SettingsSaveFooter
-                  onSave={() => showSaved('Coupon status updated.')}
-                />
-              </div>
-
+              )}
               <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5">
-                <h3 className="font-display text-sm font-bold text-white">
-                  Create New Coupon
-                </h3>
+                <h2 className="font-display text-base font-bold text-white">Store Coupons ({coupons.length})</h2>
+                {couponsLoading ? <p className="py-5 text-sm text-[#94A3B8]">Loading coupons...</p> : coupons.length === 0 ? <p className="py-5 text-sm text-[#94A3B8]">No coupons created yet.</p> : (
+                  <div className="mt-2 divide-y divide-[#162747]">
+                    {coupons.map((coupon) => (
+                      <SettingsToggleRow key={coupon.id} label={coupon.code + ' — ' + coupon.discountPercent + '% OFF'} description={'Minimum order ₹' + coupon.minOrderAmount} checked={coupon.active} onChange={(val) => onUpdateCoupons?.(coupons.map((c) => c.id === coupon.id ? { ...c, active: val } : c))} />
+                    ))}
+                  </div>
+                )}
+                <SettingsSaveFooter label={couponsSaving ? 'Saving...' : 'Save Changes'} onSave={async () => {
+                  if (!onSaveCoupons || couponsSaving) return;
+                  const result = await onSaveCoupons();
+                  if (result.ok) showSaved('Coupon status updated.');
+                  else setLocalToast(result.error || 'Unable to save coupon statuses.');
+                }} />
+              </div>
+              <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5">
+                <h3 className="font-display text-sm font-bold text-white">Create New Coupon</h3>
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <input
-                    type="text"
-                    value={newCouponCode}
-                    onChange={(e) =>
-                      setNewCouponCode(e.target.value.toUpperCase())
-                    }
-                    placeholder="CODE20"
-                    className="h-11 rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm uppercase text-white placeholder:text-slate-500 focus:border-[#00C6E8] focus:outline-none"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    max={90}
-                    value={newCouponDiscount}
-                    onChange={(e) => setNewCouponDiscount(e.target.value)}
-                    placeholder="Discount %"
-                    className="h-11 rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm tabular-nums text-white focus:border-[#00C6E8] focus:outline-none"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    value={newCouponMinOrder}
-                    onChange={(e) => setNewCouponMinOrder(e.target.value)}
-                    placeholder="Min Order ₹"
-                    className="h-11 rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm tabular-nums text-white focus:border-[#00C6E8] focus:outline-none"
-                  />
+                  <input type="text" value={newCouponCode} onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())} placeholder="CODE20" className="h-11 rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm uppercase text-white placeholder:text-slate-500 focus:border-[#00C6E8] focus:outline-none" />
+                  <input type="number" min={1} max={100} value={newCouponDiscount} onChange={(e) => setNewCouponDiscount(e.target.value)} placeholder="Discount %" className="h-11 rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm tabular-nums text-white focus:border-[#00C6E8] focus:outline-none" />
+                  <input type="number" min={0} value={newCouponMinOrder} onChange={(e) => setNewCouponMinOrder(e.target.value)} placeholder="Min Order ₹" className="h-11 rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm tabular-nums text-white focus:border-[#00C6E8] focus:outline-none" />
                 </div>
                 <div className="mt-4 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!newCouponCode.trim()) {
-                        setLocalToast('Please enter a coupon code.');
-                        return;
-                      }
-                      onUpdateDemoState((prev) => ({
-                        ...prev,
-                        coupons: [
-                          ...prev.coupons,
-                          {
-                            id: `cp-${Date.now()}`,
-                            code: newCouponCode.trim().toUpperCase(),
-                            discountPercent: Number(newCouponDiscount) || 10,
-                            minOrderAmount: Number(newCouponMinOrder) || 0,
-                            active: true,
-                          },
-                        ],
-                      }));
-                      setNewCouponCode('');
-                      showSaved('New promo coupon added.');
-                    }}
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-sm font-bold text-white"
-                  >
+                  <button type="button" disabled={couponsSaving} onClick={async () => {
+                    if (!newCouponCode.trim()) { setLocalToast('Please enter a coupon code.'); return; }
+                    if (!onCreateCoupon) return;
+                    const result = await onCreateCoupon({ code: newCouponCode, discountPercent: newCouponDiscount, minOrderAmount: newCouponMinOrder });
+                    if (!result.ok) { setLocalToast(result.error || 'Unable to create coupon.'); return; }
+                    setNewCouponCode('');
+                    showSaved('New promo coupon added.');
+                  }} className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-sm font-bold text-white disabled:opacity-60">
                     <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>Add Coupon</span>
+                    <span>{couponsSaving ? 'Saving...' : 'Add Coupon'}</span>
                   </button>
                 </div>
               </div>
