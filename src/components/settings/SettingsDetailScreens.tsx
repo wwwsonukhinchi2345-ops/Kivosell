@@ -272,17 +272,6 @@ export function SettingsDetailScreen({
   const companyQrCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [companyQrError, setCompanyQrError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (sectionId !== 'company-qr' || !companyQrCanvasRef.current || !storeUrl) return;
-    setCompanyQrError(null);
-    void QRCode.toCanvas(companyQrCanvasRef.current, storeUrl, {
-      width: 256,
-      margin: 2,
-      errorCorrectionLevel: 'M',
-      color: { dark: '#050B18', light: '#FFFFFF' },
-    }).catch(() => setCompanyQrError('Unable to generate the store QR code. Please try again.'));
-  }, [sectionId, storeUrl]);
-
 
   // Local inputs for interactive demo forms
   const [newMemberName, setNewMemberName] = useState('');
@@ -344,6 +333,17 @@ export function SettingsDetailScreen({
       .replace(/^-|-$/g, '') || 'your-store';
 
   const storeUrl = `https://kivosell.app/${storeSlug}`;
+  useEffect(() => {
+    if (sectionId !== 'company-qr' || !companyQrCanvasRef.current || !storeUrl) return;
+    setCompanyQrError(null);
+    void QRCode.toCanvas(companyQrCanvasRef.current, storeUrl, {
+      width: 256,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#050B18', light: '#FFFFFF' },
+    }).catch(() => setCompanyQrError('Unable to generate the store QR code. Please try again.'));
+  }, [sectionId, storeUrl]);
+
 
   const renderContent = () => {
     switch (sectionId) {
