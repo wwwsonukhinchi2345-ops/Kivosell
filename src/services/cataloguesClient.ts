@@ -1,10 +1,17 @@
+import { getSupabaseClient } from '../lib/supabase';
 import type { CatalogueItem, CatalogueLabel } from '../types/dashboard';
 
-function buildHeaders(businessId: string): Record<string, string> {
-  return {
+async function buildHeaders(businessId: string): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'X-KivoSell-Business-Id': businessId,
   };
+  const supabase = await getSupabaseClient();
+  if (!supabase) throw new Error('Supabase authentication is not configured. Please sign in again.');
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.access_token) throw new Error('Your session has expired. Please sign in again.');
+  headers.Authorization = `Bearer ${data.session.access_token}`;
+  return headers;
 }
 
 async function parseJson<T>(res: Response): Promise<T> {
@@ -53,7 +60,7 @@ export async function fetchCataloguesAndLabels(
   businessId: string
 ): Promise<{ catalogues: CatalogueItem[]; labels: CatalogueLabel[] }> {
   const res = await fetch('/api/catalogues', {
-    headers: buildHeaders(businessId),
+    headers: await buildHeaders(businessId),
   });
   return parseJson(res);
 }
@@ -66,7 +73,7 @@ export async function syncCataloguesAndLabels(
 ): Promise<{ catalogues: CatalogueItem[]; labels: CatalogueLabel[] }> {
   const res = await fetch('/api/catalogues/sync', {
     method: 'POST',
-    headers: buildHeaders(businessId),
+    headers: await buildHeaders(businessId),
     body: JSON.stringify({ businessName, catalogues, labels }),
   });
   return parseJson(res);
@@ -79,7 +86,7 @@ export async function saveCatalogueRecord(
 ): Promise<CatalogueItem> {
   const res = await fetch('/api/catalogues', {
     method: 'POST',
-    headers: buildHeaders(businessId),
+    headers: await buildHeaders(businessId),
     body: JSON.stringify({ businessName, catalogue }),
   });
   const data = await parseJson<{ catalogue: CatalogueItem }>(res);
@@ -95,7 +102,7 @@ export async function setCatalogueLabelsRecord(
     `/api/catalogues/${encodeURIComponent(catalogueId)}/labels`,
     {
       method: 'PUT',
-      headers: buildHeaders(businessId),
+      headers: await buildHeaders(businessId),
       body: JSON.stringify({ labelIds }),
     }
   );
@@ -110,7 +117,7 @@ export async function createLabelRecord(
 ): Promise<CatalogueLabel> {
   const res = await fetch('/api/catalogue-labels', {
     method: 'POST',
-    headers: buildHeaders(businessId),
+    headers: await buildHeaders(businessId),
     body: JSON.stringify({ id, name }),
   });
   const data = await parseJson<{ label: CatalogueLabel }>(res);
@@ -126,7 +133,7 @@ export async function renameLabelRecord(
     `/api/catalogue-labels/${encodeURIComponent(labelId)}`,
     {
       method: 'PUT',
-      headers: buildHeaders(businessId),
+      headers: await buildHeaders(businessId),
       body: JSON.stringify({ name }),
     }
   );
@@ -142,7 +149,7 @@ export async function deleteLabelRecord(
     `/api/catalogue-labels/${encodeURIComponent(labelId)}`,
     {
       method: 'DELETE',
-      headers: buildHeaders(businessId),
+      headers: await buildHeaders(businessId),
     }
   );
   await parseJson(res);
@@ -155,7 +162,7 @@ export async function bulkPublishCatalogues(
 ): Promise<{ updatedCount: number; catalogues: CatalogueItem[] }> {
   const res = await fetch('/api/catalogues/bulk/publish', {
     method: 'POST',
-    headers: buildHeaders(businessId),
+    headers: await buildHeaders(businessId),
     body: JSON.stringify({ catalogueIds, publish }),
   });
   return parseJson(res);
@@ -168,7 +175,7 @@ export async function bulkAddLabels(
 ): Promise<{ addedAssignments: number; catalogues: CatalogueItem[] }> {
   const res = await fetch('/api/catalogues/bulk/labels/add', {
     method: 'POST',
-    headers: buildHeaders(businessId),
+    headers: await buildHeaders(businessId),
     body: JSON.stringify({ catalogueIds, labelIds }),
   });
   return parseJson(res);
@@ -181,7 +188,7 @@ export async function bulkRemoveLabels(
 ): Promise<{ removedAssignments: number; catalogues: CatalogueItem[] }> {
   const res = await fetch('/api/catalogues/bulk/labels/remove', {
     method: 'POST',
-    headers: buildHeaders(businessId),
+    headers: await buildHeaders(businessId),
     body: JSON.stringify({ catalogueIds, labelIds }),
   });
   return parseJson(res);
@@ -193,7 +200,7 @@ export async function bulkDeleteCatalogues(
 ): Promise<{ deletedCount: number; catalogues: CatalogueItem[] }> {
   const res = await fetch('/api/catalogues/bulk/delete', {
     method: 'POST',
-    headers: buildHeaders(businessId),
+    headers: await buildHeaders(businessId),
     body: JSON.stringify({ catalogueIds }),
   });
   return parseJson(res);
