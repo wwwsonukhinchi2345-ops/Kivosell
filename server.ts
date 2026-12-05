@@ -10,7 +10,8 @@ import {
   isAllowedTruecallerEndpoint,
   isValidE164Phone,
   isValidFlowMode,
-  verifyOtpHash,\n  verifyStandardWebhook,
+  verifyOtpHash,
+  verifyStandardWebhook,
 } from './server/authSecurity.ts';
 import { createServer as createViteServer } from 'vite';
 import {
@@ -272,7 +273,7 @@ async function createApp() {
     const user = req.body?.user;
     const otp = req.body?.sms?.otp;
     const phone = user?.phone;
-    if (!isValidE164Phone(phone) || typeof otp !== 'string' || !/^\\d{6}$/.test(otp)) {
+    if (!isValidE164Phone(phone) || typeof otp !== 'string' || !/^\d{6}$/.test(otp)) {
       res.status(400).json({ error: 'Invalid phone authentication payload.' });
       return;
     }
