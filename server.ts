@@ -213,7 +213,7 @@ function deriveAuthorizedBusinessId(company: { phone_number?: string | null; com
 async function authenticateMerchantCompany(req: Request, res: Response, next: NextFunction): Promise<void> {
   if (!isMerchantScopedApiPath(req.path)) { next(); return; }
   const authorization = req.get('authorization') || '';
-  const tokenMatch = authorization.match(/^Bearer\\s+(.+)$/i);
+  const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
   const suppliedBusinessId = normalizeBusinessId(req.get('x-kivosell-business-id'));
   if (!tokenMatch || !suppliedBusinessId) {
     res.status(401).json({ ok: false, message: 'Sign in is required to access this company data.' });
