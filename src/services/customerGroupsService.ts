@@ -24,7 +24,9 @@ async function getOwnerContext() {
   return { supabase, companyId: access.activeWorkspace.companyId, userId: access.userId };
 }
 
-async function fetchGroups(ctx: { supabase: NonNullable<Awaited<ReturnType<typeof getSupabaseClient>>>; companyId: number; userId: string }): Promise<CustomerGroupsResult> {
+type OwnerContext = Extract<Awaited<ReturnType<typeof getOwnerContext>>, { supabase: unknown }>;
+
+async function fetchGroups(ctx: OwnerContext): Promise<CustomerGroupsResult> {
   const { data, error } = await ctx.supabase
     .from('customer_groups')
     .select('id, name, discount_percent')
