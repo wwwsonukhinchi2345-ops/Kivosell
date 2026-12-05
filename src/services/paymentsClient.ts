@@ -1,3 +1,4 @@
+import { getSupabaseClient } from '../lib/supabase';
 import type {
   CreatePaymentLinkPayload,
   PaymentGatewayProvider,
@@ -8,11 +9,17 @@ import type {
   PaymentTransaction,
 } from '../types/payments';
 
-function buildHeaders(businessId: string): Record<string, string> {
-  return {
+async function buildHeaders(businessId: string): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'X-KivoSell-Business-Id': businessId,
   };
+  const supabase = await getSupabaseClient();
+  if (!supabase) throw new Error('Supabase authentication is not configured. Please sign in again.');
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.access_token) throw new Error('Your session has expired. Please sign in again.');
+  headers.Authorization = `Bearer ${data.session.access_token}`;
+  return headers;
 }
 
 export function deriveMerchantBusinessId(
@@ -67,7 +74,7 @@ export async function fetchPaymentsOverview(
 
   const query = params.toString();
   const res = await fetch(`/api/payments/dashboard${query ? `?${query}` : ''}`, {
-    headers: buildHeaders(businessId),
+    headers: await buildHeaders(businessId),
   });
   return parseJsonResponse(res);
 }
@@ -79,7 +86,7 @@ export async function fetchTransactionDetail(
   const res = await fetch(
     `/api/payments/transactions/${encodeURIComponent(transactionId)}`,
     {
-      headers: buildHeaders(businessId),
+      headers: await buildHeaders(businessId),
     }
   );
   const data = await parseJsonResponse<{ transaction: PaymentTransaction }>(res);
@@ -101,7 +108,7 @@ export async function fetchPaymentLinks(
   const query = params.toString();
 
   const res = await fetch(`/api/payments/links${query ? `?${query}` : ''}`, {
-    headers: buildHeaders(businessId),
+    headers: await buildHeaders(businessId),
   });
   return parseJsonResponse(res);
 }
@@ -113,7 +120,7 @@ export async function fetchPaymentLinkDetail(
   const res = await fetch(
     `/api/payments/links/${encodeURIComponent(linkId)}`,
     {
-      headers: buildHeaders(businessId),
+      headers: await buildHeaders(businessId),
     }
   );
   const data = await parseJsonResponse<{ link: PaymentLink }>(res);
@@ -126,7 +133,7 @@ export async function createPaymentLink(
 ): Promise<PaymentLink> {
   const res = await fetch('/api/payments/links', {
     method: 'POST',
-    headers: buildHeaders(businessId),
+    headers: await buildHeaders(businessId),
     body: JSON.stringify(payload),
   });
   const data = await parseJsonResponse<{ link: PaymentLink }>(res);
@@ -141,7 +148,7 @@ export async function cancelPaymentLink(
     `/api/payments/links/${encodeURIComponent(linkId)}/cancel`,
     {
       method: 'POST',
-      headers: buildHeaders(businessId),
+      headers: await buildHeaders(businessId),
     }
   );
   const data = await parseJsonResponse<{ link: PaymentLink }>(res);
@@ -152,7 +159,7 @@ export async function fetchGatewayConfig(
   businessId: string
 ): Promise<PaymentGatewayStatus> {
   const res = await fetch('/api/payments/gateway', {
-    headers: buildHeaders(businessId),
+    headers: await buildHeaders(businessId),
   });
   const data = await parseJsonResponse<{ gateway: PaymentGatewayStatus }>(res);
   return data.gateway;
@@ -172,7 +179,7 @@ export async function saveGatewayConfig(
 ): Promise<PaymentGatewayStatus> {
   const res = await fetch('/api/payments/gateway', {
     method: 'PUT',
-    headers: buildHeaders(businessId),
+    headers: await buildHeaders(businessId),
     body: JSON.stringify(payload),
   });
   const data = await parseJsonResponse<{ gateway: PaymentGatewayStatus }>(res);

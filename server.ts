@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import { createClient } from '@supabase/supabase-js';
 import { createServer as createViteServer } from 'vite';
 import {
   cancelPaymentLinkRecord,
@@ -36,6 +37,7 @@ import {
   setCatalogueLabelsForBusiness,
 } from './server/cataloguesDb.ts';
 import {
+  getSupabaseServerClient,
   getSupabaseStatusSummary,
   readPublicAppUrl,
   readSupabaseEnvConfig,
@@ -183,15 +185,77 @@ function getBaseUrl(req: Request): string {
 }
 
 function getBusinessIdFromRequest(req: Request, res: Response): string | null {
-  const businessId = normalizeBusinessId(req.get('x-kivosell-business-id'));
+  const businessId = (req as Request & { authorizedBusinessId?: string }).authorizedBusinessId;
   if (!businessId) {
-    res.status(400).json({
-      ok: false,
-      message: 'Missing or invalid merchant business identifier.',
-    });
+    res.status(401).json({ ok: false, message: 'Authenticated company access is required.' });
     return null;
   }
   return businessId;
+}
+
+function isMerchantScopedApiPath(pathname: string): boolean {
+  if (pathname.startsWith('/api/payments/')) {
+    return !(pathname.startsWith('/api/payments/public/') || pathname === '/api/payments/verify' || pathname === '/api/payments/webhook');
+  }
+  return pathname === '/api/catalogues' || pathname.startsWith('/api/catalogues/') ||
+    pathname === '/api/catalogue-labels' || pathname.startsWith('/api/catalogue-labels/');
+}
+
+function deriveAuthorizedBusinessId(company: { phone_number?: string | null; company_name?: string | null; name?: string | null }, user: { phone?: string; user_metadata?: Record<string, unknown> }): string {
+  const phone = (company.phone_number || user.phone || '').replace(/[^a-zA-Z0-9+]/g, '').trim();
+  if (phone.length >= 6) return normalizeBusinessId(`biz_${phone}`);
+  const metadataName = typeof user.user_metadata?.company_name === 'string' ? user.user_metadata.company_name :
+    typeof user.user_metadata?.companyName === 'string' ? user.user_metadata.companyName : '';
+  const companyName = (company.company_name || company.name || metadataName).toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+  return normalizeBusinessId(`biz_${companyName || 'default-merchant'}`);
+}
+
+async function authenticateMerchantCompany(req: Request, res: Response, next: NextFunction): Promise<void> {
+  if (!isMerchantScopedApiPath(req.path)) { next(); return; }
+  const authorization = req.get('authorization') || '';
+  const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
+  const suppliedBusinessId = normalizeBusinessId(req.get('x-kivosell-business-id'));
+  if (!tokenMatch || !suppliedBusinessId) {
+    res.status(401).json({ ok: false, message: 'Sign in is required to access this company data.' });
+    return;
+  }
+  const supabase = getSupabaseServerClient();
+  if (!supabase) {
+    res.status(503).json({ ok: false, message: 'Company authentication service is not configured.' });
+    return;
+  }
+  try {
+    const { data: authData, error: authError } = await supabase.auth.getUser(tokenMatch[1].trim());
+    if (authError || !authData.user) {
+      res.status(401).json({ ok: false, message: 'Your session is invalid or expired. Please sign in again.' });
+      return;
+    }
+    const config = readSupabaseEnvConfig();
+    if (!config) {
+      res.status(503).json({ ok: false, message: 'Company authentication service is not configured.' });
+      return;
+    }
+    const userScopedClient = createClient(config.url, config.publishableKey, {
+      global: { headers: { Authorization: `Bearer ${tokenMatch[1].trim()}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: company, error: companyError } = await userScopedClient.from('Companies')
+      .select('phone_number, company_name, name').eq('user_id', authData.user.id).limit(1).maybeSingle();
+    if (companyError || !company) {
+      res.status(403).json({ ok: false, message: 'No company is linked to this signed-in account.' });
+      return;
+    }
+    const authorizedBusinessId = deriveAuthorizedBusinessId(company, authData.user);
+    if (!authorizedBusinessId || suppliedBusinessId !== authorizedBusinessId) {
+      res.status(403).json({ ok: false, message: 'You do not have permission to access this company.' });
+      return;
+    }
+    (req as Request & { authorizedBusinessId?: string }).authorizedBusinessId = authorizedBusinessId;
+    next();
+  } catch {
+    res.status(503).json({ ok: false, message: 'Unable to verify company access right now. Please try again.' });
+  }
 }
 
 async function createApp() {
@@ -204,6 +268,8 @@ async function createApp() {
       },
     })
   );
+
+  app.use(authenticateMerchantCompany);
 
   app.get('/api/auth/config', (_req: Request, res: Response) => {
     const whatsappConfigured = Boolean(
