@@ -597,10 +597,12 @@ async function fetchSupabaseCatalogueByIdPublic(
     }
   }
 
+  // Public catalogue rendering must never fall back to the current viewer's
+  // private workspace settings when the catalogue has no company association.
   const catalogueSettings =
-    companyIdNum && Number.isFinite(companyIdNum)
+    companyIdNum !== null && Number.isFinite(companyIdNum)
       ? await fetchPublicCatalogueSettingsByCompanyId(companyIdNum)
-      : (await fetchOwnCatalogueSettings()).settings;
+      : { ...DEFAULT_CATALOGUE_SETTINGS };
 
   const updatedDate = catRow.updated_at || catRow.created_at;
   const parsedDate = updatedDate ? new Date(updatedDate) : new Date();
