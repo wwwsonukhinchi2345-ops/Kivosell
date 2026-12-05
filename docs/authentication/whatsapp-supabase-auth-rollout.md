@@ -96,7 +96,7 @@ This is a dashboard operation and is intentionally not automated by a code chang
 - The Meta sender credentials are currently read by the KivoSell server; they must remain server-side and be present in the deployment that hosts the hook endpoint.
 - `VITE_SUPABASE_WHATSAPP_AUTH_ENABLED` must remain `false` until the provider, hook, secret, Meta template, and deployment have been verified end-to-end. This keeps both phone login and phone signup hidden/disabled.
 - The existing custom OTP and Truecaller challenge stores are in-memory. They must not be treated as the source of truth after the Supabase Phone Auth path is enabled.
-- Phone signup and Truecaller are not covered by the new Supabase-backed login path yet.
+- Owner phone signup is implemented behind the same feature flag. Truecaller remains unavailable until its real callback can be securely bound to a Supabase session.
 
 ## Non-goals
 
