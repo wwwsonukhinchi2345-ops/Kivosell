@@ -334,6 +334,7 @@ export function PlansAndBillingPanel({
   const [billing, setBilling] = useState<BillingOverview | null>(null);
   const [billingLoading, setBillingLoading] = useState(true);
   const [billingError, setBillingError] = useState<string | null>(null);
+  const [previewCycle, setPreviewCycle] = useState(subscription.billingCycle);
 
   useEffect(() => {
     let active = true;
@@ -378,9 +379,9 @@ export function PlansAndBillingPanel({
             <button
               key={cycle}
               type="button"
-              onClick={() => onNotify('Billing cycle is a display preview only. No subscription change was made.')}
+              onClick={() => setPreviewCycle(cycle)}
               className={`rounded-lg px-3 py-1.5 font-semibold capitalize ${
-                subscription.billingCycle === cycle
+                previewCycle === cycle
                   ? 'bg-[#1261FF] text-white'
                   : 'text-[#94A3B8]'
               }`}
@@ -500,12 +501,12 @@ export function PlansAndBillingPanel({
                   </h3>
                   {isCurrent && (
                     <span className="rounded-md bg-[#00C6E8]/20 px-2 py-0.5 text-[11px] font-bold text-[#00C6E8]">
-                      Current
+                      Preview selection
                     </span>
                   )}
                 </div>
                 <p className="font-display text-xl font-bold text-white">
-                  {subscription.billingCycle === 'monthly'
+                  {previewCycle === 'monthly'
                     ? plan.monthlyPrice
                     : plan.annualPrice}
                 </p>
