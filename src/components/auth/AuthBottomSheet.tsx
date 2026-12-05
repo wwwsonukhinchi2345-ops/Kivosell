@@ -16,7 +16,6 @@ import {
   signInWithEmail,
   signUpWithEmailCompany,
 } from '../../services/companiesService';
-import type { AuthProvider } from '../../types/auth';
 import { getTeamInviteContext } from '../../utils/teamInviteContext';
 import { TruecallerLogo, WhatsAppLogo } from '../brand/AuthProviderLogos';
 import { PrimaryButton } from '../ui/PrimaryButton';
@@ -26,12 +25,9 @@ export type AuthSheetMode = 'signup' | 'signin' | null;
 
 interface AuthBottomSheetProps {
   mode: AuthSheetMode;
-  authenticatingProvider?: AuthProvider | null;
   initialCompanyName?: string;
   pendingCompanyName?: string;
   onClose: () => void;
-  onSelectWhatsApp: (mode: 'signup' | 'signin') => void;
-  onSelectTruecaller: (mode: 'signup' | 'signin') => void;
   onEmailAuthSuccess?: (payload: {
     mode: 'signup' | 'signin';
     user: User;
@@ -45,12 +41,9 @@ interface AuthBottomSheetProps {
 
 export function AuthBottomSheet({
   mode,
-  authenticatingProvider = null,
   initialCompanyName = '',
   pendingCompanyName = '',
   onClose,
-  onSelectWhatsApp,
-  onSelectTruecaller,
   onEmailAuthSuccess,
   onPendingConfirmationCreated,
 }: AuthBottomSheetProps) {
@@ -77,7 +70,6 @@ export function AuthBottomSheet({
   const [isResending, setIsResending] = useState(false);
 
   const isBusy =
-    Boolean(authenticatingProvider) ||
     isEmailSubmitting ||
     isResetSending ||
     isResending;
@@ -126,8 +118,6 @@ export function AuthBottomSheet({
   if (!mode) return null;
 
   const isSignUp = mode === 'signup';
-  const isTruecallerLoading = authenticatingProvider === 'truecaller';
-  const isWhatsAppLoading = authenticatingProvider === 'whatsapp';
 
   const isInviteFlow = Boolean(getTeamInviteContext()?.isInviteFlow);
 
@@ -298,25 +288,15 @@ export function AuthBottomSheet({
       }}
       className="flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-[#DCFCE7] px-6 font-display text-[15px] sm:text-base font-semibold text-[#14532D] shadow-sm transition-[transform,background-color,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-[#BBF7D0] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F17] disabled:cursor-not-allowed disabled:opacity-75 whitespace-nowrap"
     >
-      {isWhatsAppLoading ? (
-        <>
-          <Loader2
-            className="h-5 w-5 shrink-0 animate-spin text-[#15803D]"
-            aria-hidden="true"
-          />
-          <span>Connecting WhatsApp...</span>
-        </>
-      ) : (
-        <>
-          <WhatsAppLogo
-            className="h-6 w-6 shrink-0 text-[#16A34A]"
-            innerFill="#FFFFFF"
-          />
-          <span>
-            {isSignUp ? 'Sign up with WhatsApp' : 'Sign in with WhatsApp'}
-          </span>
-        </>
-      )}
+      <>
+        <WhatsAppLogo
+          className="h-6 w-6 shrink-0 text-[#16A34A]"
+          innerFill="#FFFFFF"
+        />
+        <span>
+          {isSignUp ? 'Sign up with WhatsApp' : 'Sign in with WhatsApp'}
+        </span>
+      </>
     </button>
   );
 
@@ -331,23 +311,13 @@ export function AuthBottomSheet({
       }}
       className="flex h-14 w-full items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 font-display text-[15px] sm:text-base font-semibold text-[#0F172A] shadow-sm transition-[transform,background-color,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-slate-100 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0087FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F17] disabled:cursor-not-allowed disabled:opacity-75 whitespace-nowrap"
     >
-      {isTruecallerLoading ? (
-        <>
-          <Loader2
-            className="h-5 w-5 shrink-0 animate-spin text-[#0073E6]"
-            aria-hidden="true"
-          />
-          <span>Connecting Truecaller...</span>
-        </>
-      ) : (
-        <>
-          <TruecallerLogo className="h-6 w-6 shrink-0" />
-          <span>
-            {isSignUp ? 'Sign up with ' : 'Sign in with '}
-            <span className="font-bold text-[#0073E6]">Truecaller</span>
-          </span>
-        </>
-      )}
+      <>
+        <TruecallerLogo className="h-6 w-6 shrink-0" />
+        <span>
+          {isSignUp ? 'Sign up with ' : 'Sign in with '}
+          <span className="font-bold text-[#0073E6]">Truecaller</span>
+        </span>
+      </>
     </button>
   );
 
