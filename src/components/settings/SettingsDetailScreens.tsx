@@ -12,6 +12,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useState } from 'react';
+import type { CustomFieldRecord, CustomFieldUiType } from '../../services/customFieldsService';
 import type {
   CompanyDetailsData,
   SettingsDemoState,
@@ -50,6 +51,14 @@ interface SettingsDetailScreenProps {
     autoApproveRequests: boolean;
     defaultResellerMargin: string;
   }) => Promise<{ ok: boolean; error?: string }>;
+  customFields?: CustomFieldRecord[];
+  customFieldsLoading?: boolean;
+  customFieldsSaving?: boolean;
+  customFieldsError?: string | null;
+  onRetryLoadCustomFields?: () => void;
+  onUpdateCustomFields?: (fields: CustomFieldRecord[]) => void;
+  onCreateCustomField?: (payload: { label: string; type: CustomFieldUiType }) => Promise<{ ok: boolean; error?: string }>;
+  onSaveCustomFields?: () => Promise<{ ok: boolean; error?: string }>;
 }
 
 const LANGUAGES = [
@@ -96,6 +105,14 @@ export function SettingsDetailScreen({
   resellerSettingsError = null,
   onRetryLoadResellerSettings,
   onSaveResellerSettings,
+  customFields = [],
+  customFieldsLoading = false,
+  customFieldsSaving = false,
+  customFieldsError = null,
+  onRetryLoadCustomFields,
+  onUpdateCustomFields,
+  onCreateCustomField,
+  onSaveCustomFields,
 }: SettingsDetailScreenProps) {
   const [localToast, setLocalToast] = useState<string | null>(null);
 
@@ -607,30 +624,47 @@ export function SettingsDetailScreen({
           subtitle: 'Customize product attributes shown in catalogues',
           body: (
             <div className="space-y-5">
+              {customFieldsError && (
+                <div role="alert" className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
+                  <p>{customFieldsError}</p>
+                  {onRetryLoadCustomFields && (
+                    <button type="button" onClick={onRetryLoadCustomFields} className="mt-2 font-semibold underline">
+                      Try again
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5">
                 <h2 className="font-display text-base font-bold text-white">
                   Active Product Fields
                 </h2>
-                <div className="mt-2 divide-y divide-[#162747]">
-                  {demoState.customFields.map((field) => (
-                    <SettingsToggleRow
-                      key={field.id}
-                      label={field.label}
-                      description={`Input type: ${field.type}`}
-                      checked={field.enabled}
-                      onChange={(val) =>
-                        onUpdateDemoState((prev) => ({
-                          ...prev,
-                          customFields: prev.customFields.map((f) =>
-                            f.id === field.id ? { ...f, enabled: val } : f
-                          ),
-                        }))
-                      }
-                    />
-                  ))}
-                </div>
+                {customFieldsLoading ? (
+                  <p className="py-5 text-sm text-[#94A3B8]">Loading custom fields...</p>
+                ) : customFields.length === 0 ? (
+                  <p className="py-5 text-sm text-[#94A3B8]">No custom product fields yet. Add your first field below.</p>
+                ) : (
+                  <div className="mt-2 divide-y divide-[#162747]">
+                    {customFields.map((field) => (
+                      <SettingsToggleRow
+                        key={field.id}
+                        label={field.label}
+                        description={`Input type: ${field.type}`}
+                        checked={field.enabled}
+                        onChange={(val) => onUpdateCustomFields?.(
+                          customFields.map((item) => item.id === field.id ? { ...item, enabled: val } : item)
+                        )}
+                      />
+                    ))}
+                  </div>
+                )}
                 <SettingsSaveFooter
-                  onSave={() => showSaved('Custom fields configuration saved.')}
+                  label={customFieldsSaving ? 'Saving...' : 'Save Changes'}
+                  disabled={customFieldsLoading || customFieldsSaving || customFields.length === 0 || !onSaveCustomFields}
+                  onSave={async () => {
+                    const result = await onSaveCustomFields?.();
+                    if (result?.ok) showSaved('Custom fields saved to Supabase.');
+                    else if (result?.error) setLocalToast(result.error);
+                  }}
                 />
               </div>
 
@@ -648,11 +682,7 @@ export function SettingsDetailScreen({
                   />
                   <select
                     value={newFieldType}
-                    onChange={(e) =>
-                      setNewFieldType(
-                        e.target.value as 'Text' | 'Number' | 'Dropdown'
-                      )
-                    }
+                    onChange={(e) => setNewFieldType(e.target.value as CustomFieldUiType)}
                     className="h-11 rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm text-white focus:border-[#00C6E8] focus:outline-none"
                   >
                     <option value="Text">Text</option>
@@ -663,30 +693,27 @@ export function SettingsDetailScreen({
                 <div className="mt-4 flex justify-end">
                   <button
                     type="button"
-                    onClick={() => {
+                    disabled={customFieldsSaving || !onCreateCustomField}
+                    onClick={async () => {
                       if (!newFieldLabel.trim()) {
                         setLocalToast('Please enter a custom field name.');
                         return;
                       }
-                      onUpdateDemoState((prev) => ({
-                        ...prev,
-                        customFields: [
-                          ...prev.customFields,
-                          {
-                            id: `cf-${Date.now()}`,
-                            label: newFieldLabel.trim(),
-                            type: newFieldType,
-                            enabled: true,
-                          },
-                        ],
-                      }));
-                      setNewFieldLabel('');
-                      showSaved('Custom field added.');
+                      const result = await onCreateCustomField?.({
+                        label: newFieldLabel.trim(),
+                        type: newFieldType,
+                      });
+                      if (result?.ok) {
+                        setNewFieldLabel('');
+                        showSaved('Custom field added to Supabase.');
+                      } else if (result?.error) {
+                        setLocalToast(result.error);
+                      }
                     }}
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-sm font-bold text-white"
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>Add Field</span>
+                    <span>{customFieldsSaving ? 'Saving...' : 'Add Field'}</span>
                   </button>
                 </div>
               </div>
