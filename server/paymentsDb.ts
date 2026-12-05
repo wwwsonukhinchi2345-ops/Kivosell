@@ -1263,16 +1263,17 @@ export function processVerifiedWebhookEvent(params: {
   }
 
   if (params.event === 'payment.failed') {
+    if (prevStatus === 'Successful' || prevStatus === 'Refunded') {
+      return { ok: true, status: prevStatus };
+    }
+
+    const failureReason =
+      params.failureReason?.trim() || 'Gateway reported payment failure.';
     db.prepare(
       `UPDATE payment_transactions
        SET status = 'Failed', failure_reason = ?, updated_at = ?
-       WHERE id = ? AND business_id = ?`
-    ).run(
-      params.failureReason?.trim() || 'Gateway reported payment failure.',
-      now,
-      txId,
-      businessId
-    );
+       WHERE id = ? AND business_id = ? AND status NOT IN ('Successful', 'Refunded')`
+    ).run(failureReason, now, txId, businessId);
 
     recordStatusHistory(db, {
       businessId,
@@ -1281,7 +1282,7 @@ export function processVerifiedWebhookEvent(params: {
       previousStatus: prevStatus,
       newStatus: 'Failed',
       source: 'gateway_webhook',
-      note: params.failureReason?.trim() || 'Payment failed at gateway.',
+      note: failureReason,
     });
 
     return { ok: true, status: 'Failed' };
