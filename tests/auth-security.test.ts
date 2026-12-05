@@ -6,6 +6,7 @@ import {
   isAllowedTruecallerEndpoint,
   isValidE164Phone,
   isValidFlowMode,
+  parseSupabaseSmsHookPayload,
   verifyOtpHash,
   verifyStandardWebhook,
 } from '../server/authSecurity.ts';
@@ -66,4 +67,21 @@ test('verifies Standard Webhooks signatures and rejects tampering or stale reque
   assert.equal(verifyStandardWebhook(rawBody, headers, secret, 1_800_000_400), false);
   assert.equal(verifyStandardWebhook(rawBody, { ...headers, webhookId: '' }, secret, 1_800_000_000), false);
   assert.equal(verifyStandardWebhook(rawBody, headers, 'wrong-secret', 1_800_000_000), false);
+});
+
+
+test('accepts only well-formed Supabase SMS hook phone and OTP payloads', () => {
+  assert.deepEqual(
+    parseSupabaseSmsHookPayload({ user: { phone: '+919876543210' }, sms: { otp: '123456' } }),
+    { phone: '+919876543210', otp: '123456' }
+  );
+  assert.deepEqual(
+    parseSupabaseSmsHookPayload({ user: { phone: ' +14155552671 ' }, sms: { otp: '000001' } }),
+    { phone: '+14155552671', otp: '000001' }
+  );
+  assert.equal(parseSupabaseSmsHookPayload(null), null);
+  assert.equal(parseSupabaseSmsHookPayload({}), null);
+  assert.equal(parseSupabaseSmsHookPayload({ user: { phone: '9876543210' }, sms: { otp: '123456' } }), null);
+  assert.equal(parseSupabaseSmsHookPayload({ user: { phone: '+919876543210' }, sms: { otp: '12345' } }), null);
+  assert.equal(parseSupabaseSmsHookPayload({ user: { phone: '+919876543210' }, sms: { otp: '12a456' } }), null);
 });
