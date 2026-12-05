@@ -6,7 +6,7 @@ import {
   isAllowedTruecallerEndpoint,
   isValidE164Phone,
   isValidFlowMode,
-  verifyOtpHash,
+  verifyOtpHash,\n  verifyStandardWebhook,
 } from '../server/authSecurity.ts';
 
 test('accepts valid E.164 phone numbers and rejects malformed values', () => {
@@ -42,4 +42,27 @@ test('allows only HTTPS Truecaller hostnames', () => {
   assert.equal(isAllowedTruecallerEndpoint('https://attacker.example/truecaller.com'), false);
   assert.equal(isAllowedTruecallerEndpoint('javascript:alert(1)'), false);
   assert.equal(isAllowedTruecallerEndpoint(null), false);
+});
+
+
+test('verifies Standard Webhooks signatures and rejects tampering or stale requests', () => {
+  const rawBody = JSON.stringify({ user: { phone: '+919876543210' }, sms: { otp: '123456' } });
+  const secretBytes = crypto.randomBytes(32);
+  const secret = `v1,whsec_${secretBytes.toString('base64')}`;
+  const id = 'msg_123';
+  const timestamp = String(1_800_000_000);
+  const signature = crypto.createHmac('sha256', secretBytes)
+    .update(`${id}.${timestamp}.${rawBody}`)
+    .digest('base64');
+  const headers = {
+    webhookId: id,
+    webhookTimestamp: timestamp,
+    webhookSignature: `v1,${signature}`,
+  };
+
+  assert.equal(verifyStandardWebhook(rawBody, headers, secret, 1_800_000_000), true);
+  assert.equal(verifyStandardWebhook(rawBody + ' ', headers, secret, 1_800_000_000), false);
+  assert.equal(verifyStandardWebhook(rawBody, headers, secret, 1_800_000_400), false);
+  assert.equal(verifyStandardWebhook(rawBody, { ...headers, webhookId: '' }, secret, 1_800_000_000), false);
+  assert.equal(verifyStandardWebhook(rawBody, headers, 'wrong-secret', 1_800_000_000), false);
 });
