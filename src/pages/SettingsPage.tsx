@@ -32,6 +32,7 @@ import {
 import { fetchOwnShippingSettings, saveOwnShippingSettings, type ShippingSettings } from '../services/shippingSettingsService';
 import { fetchOwnFacebookPixelSettings, saveOwnFacebookPixelSettings, type FacebookPixelSettings } from '../services/facebookPixelSettingsService';
 import { fetchOwnPaymentGatewayPreferences, saveOwnPaymentGatewayPreferences, type PaymentGatewayPreferences } from '../services/paymentGatewaySettingsService';
+import { fetchOwnCustomerGroups, createOwnCustomerGroup, deleteOwnCustomerGroup, type CustomerGroupRecord } from '../services/customerGroupsService';
 import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
 import type {
   CompanyDetailsData,
@@ -89,6 +90,10 @@ export function SettingsPage({
   const [paymentGatewayLoading, setPaymentGatewayLoading] = useState(false);
   const [paymentGatewaySaving, setPaymentGatewaySaving] = useState(false);
   const [paymentGatewayError, setPaymentGatewayError] = useState<string | null>(null);
+  const [customerGroups, setCustomerGroups] = useState<CustomerGroupRecord[]>([]);
+  const [customerGroupsLoading, setCustomerGroupsLoading] = useState(false);
+  const [customerGroupsSaving, setCustomerGroupsSaving] = useState(false);
+  const [customerGroupsError, setCustomerGroupsError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const loadCatalogueSettings = useCallback(async () => {
@@ -245,6 +250,43 @@ export function SettingsPage({
     return { ok: true };
   };
 
+  const loadCustomerGroups = useCallback(async () => {
+    setCustomerGroupsLoading(true);
+    setCustomerGroupsError(null);
+    const res = await fetchOwnCustomerGroups();
+    setCustomerGroupsLoading(false);
+    if (!res.ok) { setCustomerGroupsError(res.error || 'Unable to load customer groups.'); return; }
+    setCustomerGroups(res.groups);
+  }, []);
+
+  const handleCreateCustomerGroup = async (input: { name: string; discountPercent: number | string }): Promise<{ ok: boolean; error?: string }> => {
+    setCustomerGroupsSaving(true);
+    setCustomerGroupsError(null);
+    const res = await createOwnCustomerGroup(input);
+    setCustomerGroupsSaving(false);
+    if (!res.ok) {
+      const message = res.error || 'Unable to create customer group.';
+      setCustomerGroupsError(message);
+      return { ok: false, error: message };
+    }
+    setCustomerGroups(res.groups);
+    return { ok: true };
+  };
+
+  const handleDeleteCustomerGroup = async (groupId: string): Promise<{ ok: boolean; error?: string }> => {
+    setCustomerGroupsSaving(true);
+    setCustomerGroupsError(null);
+    const res = await deleteOwnCustomerGroup(groupId);
+    setCustomerGroupsSaving(false);
+    if (!res.ok) {
+      const message = res.error || 'Unable to delete customer group.';
+      setCustomerGroupsError(message);
+      return { ok: false, error: message };
+    }
+    setCustomerGroups(res.groups);
+    return { ok: true };
+  };
+
   const loadCoupons = useCallback(async () => {
     setCouponsLoading(true);
     setCouponsError(null);
@@ -340,8 +382,10 @@ export function SettingsPage({
       void loadFacebookPixelSettings();
     } else if (activeOption === 'payment-gateway') {
       void loadPaymentGatewayPreferences();
+    } else if (activeOption === 'customer-groups') {
+      void loadCustomerGroups();
     }
-  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences]);
+  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences, loadCustomerGroups]);
 
   const handleSaveCatalogueSettings = async (payload: {
     showPrices: boolean;
@@ -473,6 +517,13 @@ export function SettingsPage({
         paymentGatewayError={paymentGatewayError}
         onRetryLoadPaymentGateway={() => void loadPaymentGatewayPreferences()}
         onSavePaymentGateway={(settings) => handleSavePaymentGatewayPreferences(settings)}
+        customerGroups={customerGroups}
+        customerGroupsLoading={customerGroupsLoading}
+        customerGroupsSaving={customerGroupsSaving}
+        customerGroupsError={customerGroupsError}
+        onRetryLoadCustomerGroups={() => void loadCustomerGroups()}
+        onCreateCustomerGroup={handleCreateCustomerGroup}
+        onDeleteCustomerGroup={handleDeleteCustomerGroup}
       />
     );
   }
