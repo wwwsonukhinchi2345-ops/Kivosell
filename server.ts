@@ -9,6 +9,7 @@ import {
   hashOtp,
   isAllowedTruecallerEndpoint,
   isValidE164Phone,
+  parseSupabaseSmsHookPayload,
   isValidFlowMode,
   verifyOtpHash,
   verifyStandardWebhook,
@@ -270,16 +271,14 @@ async function createApp() {
       return;
     }
 
-    const user = req.body?.user;
-    const otp = req.body?.sms?.otp;
-    const phone = user?.phone;
-    if (!isValidE164Phone(phone) || typeof otp !== 'string' || !/^\d{6}$/.test(otp)) {
+    const payload = parseSupabaseSmsHookPayload(req.body);
+    if (!payload) {
       res.status(400).json({ error: 'Invalid phone authentication payload.' });
       return;
     }
 
     try {
-      const delivery = await sendMetaWhatsAppOtp(phone.trim(), otp);
+      const delivery = await sendMetaWhatsAppOtp(payload.phone, payload.otp);
       if (!delivery.ok) {
         // Avoid returning provider response details or OTP-related data to Auth logs.
         res.set('Retry-After', 'true');
