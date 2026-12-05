@@ -557,9 +557,9 @@ export function getTransactionById(
   const db = getDb();
   const row = db
     .prepare(
-      `SELECT * FROM payment_transactions WHERE id = ? AND business_id = ? AND payment_link_id = ?`
+      `SELECT * FROM payment_transactions WHERE id = ? AND business_id = ?`
     )
-    .get(transactionId, businessId, paymentLinkId) as Record<string, unknown> | undefined;
+    .get(transactionId, businessId) as Record<string, unknown> | undefined;
 
   if (!row) return null;
 
