@@ -1111,9 +1111,6 @@ export function PortalAccountSettingsWorkspace({
           catalogueCount={catalogues.length}
           productCount={products.length}
           teamCount={settingsState.teamMembers.length}
-          onChangeSubscription={(next) =>
-            commitSettings((prev) => ({ ...prev, subscription: next }))
-          }
           onNotify={onNotify}
         />
       )}
