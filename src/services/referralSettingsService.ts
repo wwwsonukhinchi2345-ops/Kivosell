@@ -10,7 +10,7 @@ export interface ReferralSummary {
   invitedCount: number;
   rewardedCount: number;
 }
-const emptySummary: ReferralSummary = { code: '', enabled: false, rewardType: 'store_credit', rewardValue: 0, terms: '', invitedCount: 0, rewardedCount: 0 };
+const emptySummary: ReferralSummary = { code: '', enabled: false, rewardType: 'fixed_credit', rewardValue: 0, terms: '', invitedCount: 0, rewardedCount: 0 };
 
 async function referralContext() {
   const supabase = await getSupabaseClient();
