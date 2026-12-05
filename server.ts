@@ -831,6 +831,7 @@ async function createApp() {
     }
     const updated = recordGatewayCheckoutFailure(
       publicData.link.businessId,
+      publicData.link.id,
       transactionId.trim(),
       typeof reason === 'string' ? reason : 'Gateway checkout did not complete.'
     );
