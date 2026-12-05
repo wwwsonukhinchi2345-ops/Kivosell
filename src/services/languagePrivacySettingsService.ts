@@ -33,7 +33,7 @@ export async function saveOwnLanguageSettings(language:string): Promise<Language
 }
 function mapPrivacy(row:any, storefrontOptions:any):PrivacySettings {
  const options=storefrontOptions&&typeof storefrontOptions==='object'?storefrontOptions:{};
- return {visibility:options.visibility==='private'||options.visibility==='link-only'?options.visibility:'public',hideFromSearchEngines:!Boolean(row.public_store_indexable),showCustomerPhone:Boolean(row.show_customer_phone),showCustomerEmail:Boolean(row.show_customer_email),allowCustomerDataCollection:Boolean(row.allow_customer_data_collection),dataRetentionDays:String(options.data_retention_days??365),privacyPolicyUrl:row.privacy_policy_url??'',termsUrl:row.terms_url??''};
+ return {visibility:(options.privacy_visibility??options.visibility)==='private'||(options.privacy_visibility??options.visibility)==='link-only'?(options.privacy_visibility??options.visibility):'public',hideFromSearchEngines:!Boolean(row.public_store_indexable),showCustomerPhone:Boolean(row.show_customer_phone),showCustomerEmail:Boolean(row.show_customer_email),allowCustomerDataCollection:Boolean(row.allow_customer_data_collection),dataRetentionDays:String(options.data_retention_days??365),privacyPolicyUrl:row.privacy_policy_url??'',termsUrl:row.terms_url??''};
 }
 export async function fetchOwnPrivacySettings():Promise<PrivacySettingsResult>{
  const ctx=await ownerContext(); if('error' in ctx) return {ok:false,settings:DEFAULT_PRIVACY,error:ctx.error};
