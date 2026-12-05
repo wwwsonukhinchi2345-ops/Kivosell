@@ -11,6 +11,7 @@ import {
   isValidE164Phone,
   isValidFlowMode,
   verifyOtpHash,
+  verifyStandardWebhook,
 } from './server/authSecurity.ts';
 import { createServer as createViteServer } from 'vite';
 import {
@@ -244,6 +245,56 @@ async function createApp() {
   );
 
   app.use(authenticateMerchantCompany);
+
+  // Supabase Auth Send SMS Hook. Authenticates with Standard Webhooks signatures,
+  // not a user JWT, because this endpoint is called before a session exists.
+  app.post('/api/auth/hooks/send-sms', async (req: Request, res: Response) => {
+    const rawBody = (req as Request & { rawBody?: string }).rawBody;
+    const hookSecret = process.env.SEND_SMS_HOOK_SECRET?.trim();
+    if (!hookSecret || typeof rawBody !== 'string') {
+      res.status(503).json({ error: 'WhatsApp authentication delivery is not configured.' });
+      return;
+    }
+
+    const signatureIsValid = verifyStandardWebhook(
+      rawBody,
+      {
+        webhookId: req.get('webhook-id'),
+        webhookTimestamp: req.get('webhook-timestamp'),
+        webhookSignature: req.get('webhook-signature'),
+      },
+      hookSecret
+    );
+    if (!signatureIsValid) {
+      res.status(401).json({ error: 'Invalid or expired webhook signature.' });
+      return;
+    }
+
+    const user = req.body?.user;
+    const otp = req.body?.sms?.otp;
+    const phone = user?.phone;
+    if (!isValidE164Phone(phone) || typeof otp !== 'string' || !/^\d{6}$/.test(otp)) {
+      res.status(400).json({ error: 'Invalid phone authentication payload.' });
+      return;
+    }
+
+    try {
+      const delivery = await sendMetaWhatsAppOtp(phone.trim(), otp);
+      if (!delivery.ok) {
+        // Avoid returning provider response details or OTP-related data to Auth logs.
+        res.set('Retry-After', 'true');
+        res.status(503).json({ error: 'WhatsApp message delivery is temporarily unavailable.' });
+        return;
+      }
+    } catch {
+      res.set('Retry-After', 'true');
+      res.status(503).json({ error: 'WhatsApp message delivery is temporarily unavailable.' });
+      return;
+    }
+
+    res.status(200).json({});
+  });
+
 
   app.get('/api/auth/config', (_req: Request, res: Response) => {
     const whatsappConfigured = Boolean(
