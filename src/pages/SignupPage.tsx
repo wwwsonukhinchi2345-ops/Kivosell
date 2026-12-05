@@ -8,6 +8,7 @@ import type { AuthUtilityView } from '../types/auth';
 interface SignupPageProps {
   initialCompanyName?: string;
   onContinue: (companyName: string) => void;
+  onPhoneSignup?: (payload: import('../types/auth').AuthSubmissionPayload) => void;
   onForgotLogin?: () => void;
   onSignIn?: () => void;
 }
@@ -15,6 +16,7 @@ interface SignupPageProps {
 export function SignupPage({
   initialCompanyName,
   onContinue,
+  onPhoneSignup,
   onForgotLogin,
   onSignIn,
 }: SignupPageProps) {
@@ -63,6 +65,7 @@ export function SignupPage({
           <SignupForm
             initialCompanyName={initialCompanyName}
             onContinue={onContinue}
+            onPhoneSignup={onPhoneSignup}
           />
         </div>
       </main>
