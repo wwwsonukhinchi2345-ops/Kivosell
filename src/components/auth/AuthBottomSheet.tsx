@@ -292,7 +292,10 @@ export function AuthBottomSheet({
       key="whatsapp"
       type="button"
       disabled={isBusy}
-      onClick={() => onSelectWhatsApp(mode)}
+      onClick={() => {
+        setStatusNotice('');
+        setSubmitError('Phone sign-in and sign-up are temporarily unavailable here until the secure Supabase phone-auth flow is completed. Please use email authentication.');
+      }}
       className="flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-[#DCFCE7] px-6 font-display text-[15px] sm:text-base font-semibold text-[#14532D] shadow-sm transition-[transform,background-color,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-[#BBF7D0] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F17] disabled:cursor-not-allowed disabled:opacity-75 whitespace-nowrap"
     >
       {isWhatsAppLoading ? (
@@ -322,7 +325,10 @@ export function AuthBottomSheet({
       key="truecaller"
       type="button"
       disabled={isBusy}
-      onClick={() => onSelectTruecaller(mode)}
+      onClick={() => {
+        setStatusNotice('');
+        setSubmitError('Truecaller authentication is temporarily unavailable until secure Supabase account linking is completed. Please use email authentication.');
+      }}
       className="flex h-14 w-full items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 font-display text-[15px] sm:text-base font-semibold text-[#0F172A] shadow-sm transition-[transform,background-color,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-slate-100 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0087FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F17] disabled:cursor-not-allowed disabled:opacity-75 whitespace-nowrap"
     >
       {isTruecallerLoading ? (
