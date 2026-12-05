@@ -329,7 +329,6 @@ export function PlansAndBillingPanel({
   catalogueCount,
   productCount,
   teamCount,
-  onChangeSubscription,
   onNotify,
 }: PlansAndBillingPanelProps) {
   const [billing, setBilling] = useState<BillingOverview | null>(null);
