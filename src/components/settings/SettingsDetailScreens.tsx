@@ -107,7 +107,7 @@ interface SettingsDetailScreenProps {
   privacySettingsSaving?: boolean;
   privacySettingsError?: string | null;
   onRetryLoadPrivacySettings?: () => void;
-  onSavePrivacySettings?: (settings: PrivacySettings) => Promise<{ ok: boolean; error?: string }>;
+  onSavePrivacySettings?: (settings: Partial<PrivacySettings>) => Promise<{ ok: boolean; error?: string }>;
   customerGroups?: CustomerGroupRecord[];
   customerGroupsLoading?: boolean;
   customerGroupsSaving?: boolean;
@@ -1813,7 +1813,7 @@ export function SettingsDetailScreen({
                 </select>
               </div>
 
-              <SettingsSaveFooter disabled={privacySettingsSaving || privacySettingsLoading} onSave={async () => { if (!onSavePrivacySettings) return; const result = await onSavePrivacySettings({ visibility: demoState.storeVisibility, hideFromSearchEngines: demoState.hideFromSearchEngines, showCustomerPhone: false, showCustomerEmail: false, allowCustomerDataCollection: true, dataRetentionDays: demoState.dataRetentionDays, privacyPolicyUrl: '', termsUrl: '' }); if (result.ok) showSaved('Privacy settings saved.'); else setLocalToast(result.error || 'Unable to save privacy settings.'); }} />
+              <SettingsSaveFooter disabled={privacySettingsSaving || privacySettingsLoading} onSave={async () => { if (!onSavePrivacySettings) return; const result = await onSavePrivacySettings({ visibility: demoState.storeVisibility, hideFromSearchEngines: demoState.hideFromSearchEngines, dataRetentionDays: demoState.dataRetentionDays }); if (result.ok) showSaved('Privacy settings saved.'); else setLocalToast(result.error || 'Unable to save privacy settings.'); }} />
               </>}
             </div>
           ),
