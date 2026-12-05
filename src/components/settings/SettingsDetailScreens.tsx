@@ -121,6 +121,13 @@ interface SettingsDetailScreenProps {
   onRetryLoadCustomerGroups?: () => void;
   onCreateCustomerGroup?: (input: { name: string; discountPercent: number | string }) => Promise<{ ok: boolean; error?: string }>;
   onDeleteCustomerGroup?: (groupId: string) => Promise<{ ok: boolean; error?: string }>;
+  reportSummary?: ReportSummary;
+  reportLoading?: boolean;
+  reportError?: string | null;
+  onLoadReportSummary?: (period: ReportPeriod) => Promise<void>;
+  feedbackSaving?: boolean;
+  feedbackError?: string | null;
+  onSubmitFeedback?: (input: { category: string; message: string; rating?: number }) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const LANGUAGES = [
@@ -230,6 +237,13 @@ export function SettingsDetailScreen({
   onRetryLoadCustomerGroups,
   onCreateCustomerGroup,
   onDeleteCustomerGroup,
+  reportSummary = { orderCount: 0, grossSales: 0, amountCollected: 0, outstandingAmount: 0 },
+  reportLoading = false,
+  reportError = null,
+  onLoadReportSummary,
+  feedbackSaving = false,
+  feedbackError = null,
+  onSubmitFeedback,
 }: SettingsDetailScreenProps) {
   const [localToast, setLocalToast] = useState<string | null>(null);
 
@@ -892,7 +906,7 @@ export function SettingsDetailScreen({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <select
                   value={reportPeriod}
-                  onChange={(e) => setReportPeriod(e.target.value)}
+                  onChange={(e) => { const next = e.target.value as ReportPeriod; setReportPeriod(next); void onLoadReportSummary?.(next); }}
                   className="h-11 rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm text-white focus:border-[#00C6E8] focus:outline-none"
                 >
                   <option value="Today">Today</option>
@@ -920,11 +934,13 @@ export function SettingsDetailScreen({
 
               {reportError && <p role="alert" className="text-sm text-rose-300">{reportError}</p>}
               {reportLoading && <p className="text-xs text-[#94A3B8]">Loading report data…</p>}
+              {reportError && <p role="alert" className="text-sm text-rose-300">{reportError}</p>}
+              {reportLoading && <p className="text-xs text-[#94A3B8]">Loading report data…</p>}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {[
-                  { label: 'Total Views', value: '0' },
-                  { label: 'Catalogue Shares', value: '0' },
-                  { label: 'Orders Received', value: '0' },
+                  { label: 'Orders Received', value: String(reportSummary.orderCount) },
+                  { label: 'Gross Sales', value: reportSummary.grossSales.toLocaleString('en-IN', { style: 'currency', currency: 'INR' }) },
+                  { label: 'Amount Collected', value: reportSummary.amountCollected.toLocaleString('en-IN', { style: 'currency', currency: 'INR' }) },
                 ].map((stat) => (
                   <div
                     key={stat.label}
