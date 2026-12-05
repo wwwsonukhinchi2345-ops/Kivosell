@@ -13,6 +13,7 @@ import { AuthSuccessView } from './components/auth/AuthSuccessView';
 import { OnboardingCompleteView } from './components/onboarding/OnboardingCompleteView';
 import { DEFAULT_DIAL_CODE } from './constants/countryCodes';
 import { getSupabaseClient } from './lib/supabase';
+import { hasMatchingPhoneAuthSession } from './utils/phoneAuthSession';
 import { AccountRecoveryPage } from './pages/AccountRecoveryPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
@@ -577,16 +578,23 @@ export default function App() {
       return;
     }
 
-    if (verificationPayload.mode === 'login' && verificationPayload.provider === 'whatsapp') {
+    if (verificationPayload.mode === 'signup' || verificationPayload.mode === 'login') {
       const supabase = await getSupabaseClient();
       const { data, error } = supabase
         ? await supabase.auth.getSession()
         : { data: { session: null }, error: new Error('Supabase is not configured.') };
       const sessionUser = data.session?.user ?? null;
-      if (error || !sessionUser || sessionUser.phone !== verificationPayload.e164Phone) {
+      if (
+        error ||
+        !hasMatchingPhoneAuthSession(
+          verificationPayload.provider,
+          sessionUser?.phone,
+          verificationPayload.e164Phone
+        )
+      ) {
         setVerifiedAuth(null);
         setSupabaseUser(null);
-        setActiveScreen('login');
+        setActiveScreen(verificationPayload.mode === 'signup' ? 'signup' : 'login');
         return;
       }
       setSupabaseUser(sessionUser);
@@ -792,7 +800,10 @@ export default function App() {
   const isSupabaseAuthenticated = Boolean(supabaseUser);
   const hasValidOtpToken = /^\d{6}$/.test(verifiedAuth?.token ?? '');
   const isSignupVerified =
-    verifiedAuth?.mode === 'signup' && hasValidOtpToken;
+    verifiedAuth?.mode === 'signup' &&
+    hasValidOtpToken &&
+    isSupabaseAuthenticated &&
+    supabaseUser?.phone === verifiedAuth.e164Phone;
   const isLoginVerified =
     verifiedAuth?.mode === 'login' && hasValidOtpToken && isSupabaseAuthenticated;
   const isSignupSessionActive =
