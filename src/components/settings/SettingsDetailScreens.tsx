@@ -259,7 +259,7 @@ export function SettingsDetailScreen({
   productDemoSaving = false,
   productDemoError = null,
   onSubmitProductDemo,
-  referralSummary = { code: '', enabled: false, rewardType: 'store_credit', rewardValue: 0, terms: '', invitedCount: 0, rewardedCount: 0 },
+  referralSummary = { code: '', enabled: false, rewardType: 'fixed_credit', rewardValue: 0, terms: '', invitedCount: 0, rewardedCount: 0 },
   referralLoading = false,
   referralSaving = false,
   referralError = null,
@@ -459,7 +459,7 @@ export function SettingsDetailScreen({
                 <div className="rounded-2xl border border-[#1261FF]/40 bg-gradient-to-br from-[#0F2142] to-[#09152B] p-5 text-center">
                   <p className="text-xs font-bold uppercase tracking-widest text-[#00C6E8]">YOUR REFERRAL CODE</p>
                   <p className="mt-2 font-display text-3xl font-bold tracking-wider text-white">{referralSummary.code || 'Not created yet'}</p>
-                  <p className="mt-1.5 text-xs sm:text-sm text-[#94A3B8]">Reward: {referralSummary.rewardType === 'store_credit' ? '₹' : ''}{referralSummary.rewardValue} {referralSummary.rewardType === 'percentage' ? '%' : 'store credit'} per qualified referral</p>
+                  <p className="mt-1.5 text-xs sm:text-sm text-[#94A3B8]">Reward: {referralSummary.rewardType === 'percentage_discount' ? '' : '₹'}{referralSummary.rewardValue} {referralSummary.rewardType === 'percentage_discount' ? '%' : 'store credit'} per qualified referral</p>
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
                     <button type="button" disabled={!referralSummary.code} onClick={() => handleCopyText('ref-code', referralSummary.code, 'Referral code')} className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#1E355E] bg-[#081020] px-4 text-xs sm:text-sm font-semibold text-white disabled:opacity-40"><Copy className="h-4 w-4 text-[#00C6E8]" />Copy Code</button>
                     <button type="button" disabled={!referralSummary.code} onClick={() => handleCopyText('ref-link', `${storeUrl}?ref=${referralSummary.code}`, 'Invite link')} className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-xs sm:text-sm font-bold text-white disabled:opacity-40">Copy Invite Link</button>
@@ -474,7 +474,7 @@ export function SettingsDetailScreen({
                   <label className="block text-xs font-semibold text-[#94A3B8]">Reward value</label>
                   <input type="number" min="0" max="1000000" value={referralRewardValue} onChange={(e) => setReferralRewardValue(e.target.value)} className="h-11 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm text-white" />
                   <textarea value={referralTerms} onChange={(e) => setReferralTerms(e.target.value)} rows={3} maxLength={1000} className="w-full rounded-xl border border-[#1E355E] bg-[#071021] p-3.5 text-sm text-white" />
-                  <button type="button" disabled={referralSaving || !onSaveReferral} onClick={async () => { if (!onSaveReferral) return; const result = await onSaveReferral({ enabled: referralSummary.enabled, rewardType: referralSummary.rewardType || 'store_credit', rewardValue: Number(referralRewardValue), terms: referralTerms }); if (result.ok) showSaved('Referral programme saved.'); else setLocalToast(result.error || 'Unable to save referral programme.'); }} className="inline-flex min-h-[42px] w-full items-center justify-center rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-sm font-bold text-white disabled:opacity-50">{referralSaving ? 'Saving...' : 'Save Referral Programme'}</button>
+                  <button type="button" disabled={referralSaving || !onSaveReferral} onClick={async () => { if (!onSaveReferral) return; const result = await onSaveReferral({ enabled: referralSummary.enabled, rewardType: referralSummary.rewardType || 'fixed_credit', rewardValue: Number(referralRewardValue), terms: referralTerms }); if (result.ok) showSaved('Referral programme saved.'); else setLocalToast(result.error || 'Unable to save referral programme.'); }} className="inline-flex min-h-[42px] w-full items-center justify-center rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-sm font-bold text-white disabled:opacity-50">{referralSaving ? 'Saving...' : 'Save Referral Programme'}</button>
                 </div>
                 <div className="space-y-2 border-t border-[#162747] pt-4">
                   <h3 className="text-sm font-bold text-white">Record an invitation</h3>
