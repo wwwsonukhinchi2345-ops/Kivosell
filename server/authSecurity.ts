@@ -106,3 +106,10 @@ export function parseSupabaseSmsHookPayload(payload: unknown): SupabaseSmsHookPa
   }
   return { phone: phone.trim(), otp };
 }
+
+
+export function getMetaGraphApiVersion(value: unknown): string {
+  if (typeof value !== 'string') return 'v21.0';
+  const normalized = value.trim();
+  return /^v\d{1,3}\.0$/.test(normalized) ? normalized : 'v21.0';
+}
