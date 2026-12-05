@@ -38,6 +38,7 @@ import { fetchOwnLanguageSettings, saveOwnLanguageSettings, fetchOwnPrivacySetti
 import { fetchOwnInventorySettings, saveOwnInventorySettings, type InventorySettings } from '../services/inventorySettingsService';
 import { fetchOwnCheckoutSettings, saveOwnCheckoutSettings, type CheckoutSettings } from '../services/checkoutSettingsService';
 import { fetchOwnReportSummary, submitOwnFeedback, type ReportPeriod, type ReportSummary } from '../services/reportsFeedbackService';
+import { submitOwnDemoRequest, type DemoRequestInput } from '../services/productDemoService';
 import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
 import type {
   CompanyDetailsData,
@@ -120,6 +121,8 @@ export function SettingsPage({
   const [reportError, setReportError] = useState<string | null>(null);
   const [feedbackSaving, setFeedbackSaving] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [productDemoSaving, setProductDemoSaving] = useState(false);
+  const [productDemoError, setProductDemoError] = useState<string | null>(null);
 
   const loadCatalogueSettings = useCallback(async () => {
     setCatalogueSettingsLoading(true);
@@ -480,6 +483,19 @@ export function SettingsPage({
     return { ok: true };
   };
 
+  const handleSubmitProductDemo = async (input: DemoRequestInput): Promise<{ ok: boolean; error?: string }> => {
+    setProductDemoSaving(true);
+    setProductDemoError(null);
+    const result = await submitOwnDemoRequest(input);
+    setProductDemoSaving(false);
+    if (!result.ok) {
+      const message = result.error || 'Unable to submit demo request.';
+      setProductDemoError(message);
+      return { ok: false, error: message };
+    }
+    return { ok: true };
+  };
+
   useEffect(() => {
     void loadCatalogueSettings();
     void loadResellerChannelSettings();
@@ -684,6 +700,9 @@ export function SettingsPage({
         feedbackSaving={feedbackSaving}
         feedbackError={feedbackError}
         onSubmitFeedback={handleSubmitFeedback}
+        productDemoSaving={productDemoSaving}
+        productDemoError={productDemoError}
+        onSubmitProductDemo={handleSubmitProductDemo}
       />
     );
   }
