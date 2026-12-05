@@ -27,7 +27,8 @@ export type AuthProvider = 'whatsapp' | 'truecaller';
 export type WhatsAppDeliveryMode =
   | 'whatsapp_cloud_api'
   | 'dev_preview'
-  | 'simulated';
+  | 'simulated'
+  | 'supabase_auth';
 
 /**
  * Normalized auth payload structured for WhatsApp OTP and Truecaller
