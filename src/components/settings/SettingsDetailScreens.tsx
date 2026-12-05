@@ -16,6 +16,7 @@ import type { CustomFieldRecord, CustomFieldUiType } from '../../services/custom
 import type { CouponRecord } from '../../services/couponsService';
 import type { ShippingSettings } from '../../services/shippingSettingsService';
 import type { CustomerGroupRecord } from '../../services/customerGroupsService';
+import type { TaxSettings } from '../../services/taxSettingsService';
 import type {
   CompanyDetailsData,
   SettingsDemoState,
@@ -85,6 +86,11 @@ interface SettingsDetailScreenProps {
   paymentGatewayError?: string | null;
   onRetryLoadPaymentGateway?: () => void;
   onSavePaymentGateway?: (settings: { codEnabled: boolean; upiEnabled: boolean; onlineEnabled: boolean; upiId: string }) => Promise<{ ok: boolean; error?: string }>;
+  taxSettingsLoading?: boolean;
+  taxSettingsSaving?: boolean;
+  taxSettingsError?: string | null;
+  onRetryLoadTaxSettings?: () => void;
+  onSaveTaxSettings?: (settings: TaxSettings) => Promise<{ ok: boolean; error?: string }>;
   customerGroups?: CustomerGroupRecord[];
   customerGroupsLoading?: boolean;
   customerGroupsSaving?: boolean;
@@ -169,6 +175,11 @@ export function SettingsDetailScreen({
   paymentGatewayError = null,
   onRetryLoadPaymentGateway,
   onSavePaymentGateway,
+  taxSettingsLoading = false,
+  taxSettingsSaving = false,
+  taxSettingsError = null,
+  onRetryLoadTaxSettings,
+  onSaveTaxSettings,
   customerGroups = demoState.customerGroups,
   customerGroupsLoading = false,
   customerGroupsSaving = false,
@@ -1004,6 +1015,8 @@ export function SettingsDetailScreen({
           subtitle: 'Configure GST registration and tax rules',
           body: (
             <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5 sm:p-6">
+              {taxSettingsError && <div role="alert" className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">{taxSettingsError} {onRetryLoadTaxSettings && <button type="button" onClick={onRetryLoadTaxSettings} className="ml-2 underline">Retry</button>}</div>}
+              {taxSettingsLoading ? <p className="text-sm text-[#94A3B8]">Loading tax settings...</p> : <>
               <div className="divide-y divide-[#162747]">
                 <SettingsToggleRow
                   label="Enable GST / Tax Calculation"
@@ -1067,9 +1080,8 @@ export function SettingsDetailScreen({
                 </div>
               </div>
 
-              <SettingsSaveFooter
-                onSave={() => showSaved('Tax settings saved.')}
-              />
+              <SettingsSaveFooter disabled={taxSettingsSaving || taxSettingsLoading} onSave={async () => { if (!onSaveTaxSettings) return; const result = await onSaveTaxSettings({ enabled: demoState.taxEnabled, taxName: 'GST', gstNumber: demoState.gstNumber, defaultRate: demoState.defaultTaxRate, pricesIncludeTax: demoState.pricesIncludeTax }); if (result.ok) showSaved('Tax settings saved.'); else setLocalToast(result.error || 'Unable to save tax settings.'); }} />
+              </>}
             </div>
           ),
         };

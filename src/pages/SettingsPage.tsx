@@ -33,6 +33,7 @@ import { fetchOwnShippingSettings, saveOwnShippingSettings, type ShippingSetting
 import { fetchOwnFacebookPixelSettings, saveOwnFacebookPixelSettings, type FacebookPixelSettings } from '../services/facebookPixelSettingsService';
 import { fetchOwnPaymentGatewayPreferences, saveOwnPaymentGatewayPreferences, type PaymentGatewayPreferences } from '../services/paymentGatewaySettingsService';
 import { fetchOwnCustomerGroups, createOwnCustomerGroup, deleteOwnCustomerGroup, type CustomerGroupRecord } from '../services/customerGroupsService';
+import { fetchOwnTaxSettings, saveOwnTaxSettings, type TaxSettings } from '../services/taxSettingsService';
 import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
 import type {
   CompanyDetailsData,
@@ -95,6 +96,9 @@ export function SettingsPage({
   const [customerGroupsSaving, setCustomerGroupsSaving] = useState(false);
   const [customerGroupsError, setCustomerGroupsError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [taxSettingsLoading, setTaxSettingsLoading] = useState(false);
+  const [taxSettingsSaving, setTaxSettingsSaving] = useState(false);
+  const [taxSettingsError, setTaxSettingsError] = useState<string | null>(null);
 
   const loadCatalogueSettings = useCallback(async () => {
     setCatalogueSettingsLoading(true);
@@ -250,6 +254,25 @@ export function SettingsPage({
     return { ok: true };
   };
 
+  const loadTaxSettings = useCallback(async () => {
+    setTaxSettingsLoading(true);
+    setTaxSettingsError(null);
+    const res = await fetchOwnTaxSettings();
+    setTaxSettingsLoading(false);
+    if (!res.ok) { setTaxSettingsError(res.error || 'Unable to load tax settings.'); return; }
+    setDemoState((prev) => ({ ...prev, taxEnabled: res.settings.enabled, gstNumber: res.settings.gstNumber, defaultTaxRate: res.settings.defaultRate, pricesIncludeTax: res.settings.pricesIncludeTax }));
+  }, []);
+
+  const handleSaveTaxSettings = async (settings: TaxSettings): Promise<{ ok: boolean; error?: string }> => {
+    setTaxSettingsSaving(true);
+    setTaxSettingsError(null);
+    const res = await saveOwnTaxSettings(settings);
+    setTaxSettingsSaving(false);
+    if (!res.ok) { const message = res.error || 'Unable to save tax settings.'; setTaxSettingsError(message); return { ok: false, error: message }; }
+    setDemoState((prev) => ({ ...prev, taxEnabled: res.settings.enabled, gstNumber: res.settings.gstNumber, defaultTaxRate: res.settings.defaultRate, pricesIncludeTax: res.settings.pricesIncludeTax }));
+    return { ok: true };
+  };
+
   const loadCustomerGroups = useCallback(async () => {
     setCustomerGroupsLoading(true);
     setCustomerGroupsError(null);
@@ -384,8 +407,10 @@ export function SettingsPage({
       void loadPaymentGatewayPreferences();
     } else if (activeOption === 'customer-groups') {
       void loadCustomerGroups();
+    } else if (activeOption === 'tax-settings') {
+      void loadTaxSettings();
     }
-  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences, loadCustomerGroups]);
+  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences, loadCustomerGroups, loadTaxSettings]);
 
   const handleSaveCatalogueSettings = async (payload: {
     showPrices: boolean;
@@ -517,6 +542,11 @@ export function SettingsPage({
         paymentGatewayError={paymentGatewayError}
         onRetryLoadPaymentGateway={() => void loadPaymentGatewayPreferences()}
         onSavePaymentGateway={(settings) => handleSavePaymentGatewayPreferences(settings)}
+        taxSettingsLoading={taxSettingsLoading}
+        taxSettingsSaving={taxSettingsSaving}
+        taxSettingsError={taxSettingsError}
+        onRetryLoadTaxSettings={() => void loadTaxSettings()}
+        onSaveTaxSettings={handleSaveTaxSettings}
         customerGroups={customerGroups}
         customerGroupsLoading={customerGroupsLoading}
         customerGroupsSaving={customerGroupsSaving}
