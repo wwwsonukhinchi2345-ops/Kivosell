@@ -1321,15 +1321,16 @@ export function processVerifiedWebhookEvent(params: {
 
 export function recordGatewayCheckoutFailure(
   businessId: string,
+  paymentLinkId: string,
   transactionId: string,
   reason: string
 ): PaymentTransaction | null {
   const db = getDb();
   const row = db
     .prepare(
-      `SELECT * FROM payment_transactions WHERE id = ? AND business_id = ?`
+      `SELECT * FROM payment_transactions WHERE id = ? AND business_id = ? AND payment_link_id = ?`
     )
-    .get(transactionId, businessId) as Record<string, unknown> | undefined;
+    .get(transactionId, businessId, paymentLinkId) as Record<string, unknown> | undefined;
 
   if (!row) return null;
   const prevStatus = String(row.status);
@@ -1344,8 +1345,8 @@ export function recordGatewayCheckoutFailure(
   db.prepare(
     `UPDATE payment_transactions
      SET status = 'Failed', failure_reason = ?, updated_at = ?
-     WHERE id = ? AND business_id = ?`
-  ).run(safeReason, now, transactionId, businessId);
+     WHERE id = ? AND business_id = ? AND payment_link_id = ?`
+  ).run(safeReason, now, transactionId, businessId, paymentLinkId);
 
   recordStatusHistory(db, {
     businessId,
