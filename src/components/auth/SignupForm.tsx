@@ -1,11 +1,17 @@
-import { ArrowRight, Store } from 'lucide-react';
+import { ArrowRight, Loader2, Store } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { PrimaryButton } from '../ui/PrimaryButton';
+import { PhoneNumberInput } from '../ui/PhoneNumberInput';
+import { DEFAULT_DIAL_CODE } from '../../constants/countryCodes';
+import { isSupabaseWhatsAppAuthEnabled, sendSupabasePhoneSignupOtp } from '../../services/authClient';
+import { buildPhoneAuthPayload, validatePhoneNumber } from '../../utils/phone';
+import type { AuthSubmissionPayload } from '../../types/auth';
 import { RoundedInput } from '../ui/RoundedInput';
 
 interface SignupFormProps {
   initialCompanyName?: string;
   onContinue: (companyName: string) => void;
+  onPhoneSignup?: (payload: AuthSubmissionPayload) => void;
 }
 
 function validateCompanyName(value: string): string | undefined {
@@ -22,11 +28,18 @@ function validateCompanyName(value: string): string | undefined {
 export function SignupForm({
   initialCompanyName = '',
   onContinue,
+  onPhoneSignup,
 }: SignupFormProps) {
   const [companyName, setCompanyName] = useState(initialCompanyName);
   const [companyError, setCompanyError] = useState<string | undefined>(
     undefined
   );
+  const [dialCode, setDialCode] = useState(DEFAULT_DIAL_CODE);
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [phoneError, setPhoneError] = useState<string | undefined>();
+  const [phoneNotice, setPhoneNotice] = useState('');
+  const [isSendingPhoneOtp, setIsSendingPhoneOtp] = useState(false);
+  const phoneSignupEnabled = isSupabaseWhatsAppAuthEnabled() && Boolean(onPhoneSignup);
 
   const handleCompanyChange = (nextValue: string) => {
     setCompanyName(nextValue);
@@ -46,6 +59,31 @@ export function SignupForm({
 
     setCompanyError(undefined);
     onContinue(trimmed);
+  };
+
+  const handlePhoneSignup = async () => {
+    if (isSendingPhoneOtp || !phoneSignupEnabled) return;
+    const companyValidation = validateCompanyName(companyName);
+    const phoneValidation = validatePhoneNumber(dialCode, phoneNumber);
+    setCompanyError(companyValidation);
+    setPhoneError(phoneValidation);
+    setPhoneNotice('');
+    if (companyValidation || phoneValidation) return;
+
+    const payload = buildPhoneAuthPayload(dialCode, phoneNumber, companyName);
+    setIsSendingPhoneOtp(true);
+    const result = await sendSupabasePhoneSignupOtp(payload.e164Phone);
+    setIsSendingPhoneOtp(false);
+    if (!result.ok) {
+      setPhoneNotice(result.message || 'Unable to send WhatsApp verification code.');
+      return;
+    }
+    onPhoneSignup?.({
+      ...payload,
+      deliveryMode: 'supabase_auth',
+      provider: 'whatsapp',
+      statusMessage: 'Verification code sent via WhatsApp.',
+    });
   };
 
   return (
@@ -73,6 +111,30 @@ export function SignupForm({
         </PrimaryButton>
       </div>
 
+      {phoneSignupEnabled && (
+        <div className="space-y-3 rounded-2xl border border-[#1B2E52] bg-[#0D1729]/70 p-4">
+          <PhoneNumberInput
+            id="signup-mobile-number"
+            label="Mobile Number for WhatsApp OTP"
+            dialCode={dialCode}
+            phoneNumber={phoneNumber}
+            onDialCodeChange={(value) => { setDialCode(value); setPhoneError(undefined); setPhoneNotice(''); }}
+            onPhoneNumberChange={(value) => { setPhoneNumber(value); setPhoneError(undefined); setPhoneNotice(''); }}
+            error={phoneError}
+            disabled={isSendingPhoneOtp}
+          />
+          {phoneNotice && <p role="alert" className="text-xs text-rose-300">{phoneNotice}</p>}
+          <PrimaryButton
+            type="button"
+            onClick={handlePhoneSignup}
+            disabled={isSendingPhoneOtp}
+            className="w-full from-[#16A34A] to-[#15803D]"
+          >
+            {isSendingPhoneOtp ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            <span>{isSendingPhoneOtp ? 'Sending OTP…' : 'Sign Up with WhatsApp'}</span>
+          </PrimaryButton>
+        </div>
+      )}
       <p className="pt-1 text-center text-xs leading-relaxed text-slate-500">
         By continuing, you agree to KivoSell&apos;s Terms of Service and Privacy Policy.
       </p>

@@ -479,6 +479,15 @@ export default function App() {
     setAuthSheetMode('signup');
   };
 
+  const handleSignupPhoneOtp = (payload: AuthSubmissionPayload) => {
+    setSignupValues((prev) => ({ ...prev, companyName: payload.companyName }));
+    setPendingCompanyName(payload.companyName);
+    setVerifiedAuth(null);
+    setAuthPayload(payload);
+    setOtpMode('signup');
+    setActiveScreen('otp');
+  };
+
   const handleEmailAuthSuccess = async (payload: {
     mode: 'signup' | 'signin';
     user: User;
@@ -604,6 +613,16 @@ export default function App() {
     setVerifiedAuth(verificationPayload);
 
     if (verificationPayload.mode === 'signup') {
+      const companyResult = await ensureCompanyForUser(verificationPayload.companyName);
+      if (!companyResult.ok) {
+        await signOutSupabase();
+        setSupabaseUser(null);
+        setVerifiedAuth(null);
+        setAuthPayload(null);
+        setPendingCompanyName(verificationPayload.companyName);
+        setActiveScreen('signup');
+        return;
+      }
       setSessionOrigin('signup');
       setHasCompletedOnboarding(false);
       setActiveScreen('auth-success');
@@ -886,6 +905,7 @@ export default function App() {
       <SignupPage
         initialCompanyName={signupValues.companyName}
         onContinue={handleSignupContinue}
+        onPhoneSignup={handleSignupPhoneOtp}
         onForgotLogin={() => {
           setRecoveryOrigin('signup');
           setActiveScreen('recovery');
