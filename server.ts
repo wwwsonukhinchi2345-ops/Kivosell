@@ -10,6 +10,7 @@ import {
   isAllowedTruecallerEndpoint,
   isValidE164Phone,
   parseSupabaseSmsHookPayload,
+  getMetaGraphApiVersion,
   isValidFlowMode,
   verifyOtpHash,
   verifyStandardWebhook,
@@ -107,7 +108,9 @@ async function sendMetaWhatsAppOtp(
     return { ok: false, message: 'WhatsApp credentials not configured.' };
   }
 
-  const endpoint = `https://graph.facebook.com/v21.0/${encodeURIComponent(
+  // Keep the version configurable for a tested Meta Graph API upgrade/rollback.
+  const apiVersion = getMetaGraphApiVersion(process.env.WHATSAPP_GRAPH_API_VERSION);
+  const endpoint = `https://graph.facebook.com/${apiVersion}/${encodeURIComponent(
     phoneNumberId
   )}/messages`;
 
