@@ -3,11 +3,19 @@
 ALTER TABLE public.catalogues
   ADD COLUMN IF NOT EXISTS is_published boolean NOT NULL DEFAULT false;
 
+-- Signed-in visitors must receive the same published storefront visibility as anonymous visitors.
+DROP POLICY IF EXISTS "Public can read published storefront settings" ON public.public_storefront_settings;
+CREATE POLICY "Public can read published storefront settings"
+  ON public.public_storefront_settings
+  FOR SELECT
+  TO anon, authenticated
+  USING (is_published = true);
+
 DROP POLICY IF EXISTS "Public can read published catalogues" ON public.catalogues;
 CREATE POLICY "Public can read published catalogues"
   ON public.catalogues
   FOR SELECT
-  TO anon
+  TO anon, authenticated
   USING (
     is_published = true
     AND EXISTS (
