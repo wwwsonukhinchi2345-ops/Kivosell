@@ -11,7 +11,7 @@ Do not create a second OTP authority in KivoSell for the production phone-login 
 - Supabase Phone Auth supports `signInWithOtp({ phone })` and `verifyOtp({ phone, token, type: 'sms' })`; successful verification returns a real Supabase session.
 - Supabase's Send SMS Hook receives the generated OTP and user phone number, so a custom provider can deliver that same OTP through WhatsApp.
 - The Send SMS Hook is documented as available on Free and Pro plans.
-- The existing KivoSell Meta WhatsApp sender already sends an authentication template using server-side Meta credentials.
+- The existing KivoSell Meta WhatsApp sender already sends an authentication template using server-side Meta credentials. Its Graph API version is now configurable with the server-only `WHATSAPP_GRAPH_API_VERSION` setting; the current default remains `v21.0` until a newer version is tested against the connected WhatsApp number and approved template.
 
 References:
 - https://supabase.com/docs/guides/auth/phone-login
@@ -82,6 +82,12 @@ This is a dashboard operation and is intentionally not automated by a code chang
 - Verify a successful phone login persists across reload and sign-out clears the session.
 - Do not create a custom JWT, manually write `auth.users`, or mint sessions with a service-role key.
 - Keep Truecaller separate until its real callback can be securely bound to a Supabase-supported identity/session flow.
+
+## Meta Graph API version maintenance
+
+- The sender currently defaults to `v21.0` for backward compatibility. Meta's official version schedule lists `v21.0` as expiring on January 21, 2027.
+- A newer supported version must be selected through the server-only `WHATSAPP_GRAPH_API_VERSION` environment variable after a real test-number send confirms that the approved authentication template still works. The current code validates the version string and falls back to `v21.0` if it is malformed.
+- Do not change the production version solely because CI passes; a live WhatsApp template delivery test is still required.
 
 ## Current known blockers
 
