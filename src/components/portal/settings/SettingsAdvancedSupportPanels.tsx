@@ -349,7 +349,7 @@ export function PlansAndBillingPanel({
               Plans and Billing
             </h2>
             <p className="mt-0.5 text-xs text-[#94A3B8]">
-              Workspace usage overview and demo subscription tier selector (no real billing charges).
+              Usage overview and plan preview. Selection is saved in this workspace on this device; payments and invoices are not connected yet.
             </p>
           </div>
         </div>
