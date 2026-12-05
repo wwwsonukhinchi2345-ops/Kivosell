@@ -94,3 +94,12 @@ test('phone signup and login require a matching Supabase WhatsApp session', asyn
   assert.equal(hasMatchingPhoneAuthSession('whatsapp', '+919876543211', '+919876543210'), false);
   assert.equal(hasMatchingPhoneAuthSession('truecaller', '+919876543210', '+919876543210'), false);
 });
+
+
+test('phone signup session must match the verified phone number', async () => {
+  const { isValidPhoneSignupSession } = await import('../src/utils/phoneSignupSession.ts');
+  assert.equal(isValidPhoneSignupSession('+919876543210', '+919876543210'), true);
+  assert.equal(isValidPhoneSignupSession(null, '+919876543210'), false);
+  assert.equal(isValidPhoneSignupSession('', '+919876543210'), false);
+  assert.equal(isValidPhoneSignupSession('+919876543211', '+919876543210'), false);
+});

@@ -209,17 +209,32 @@ export function isSupabaseWhatsAppAuthEnabled(): boolean {
 }
 
 export async function sendSupabasePhoneOtp(
-  e164Phone: string
+  e164Phone: string,
+  options: { shouldCreateUser?: boolean } = {}
 ): Promise<SendWhatsAppOtpResult> {
   const supabase = await getSupabaseClient();
   if (!supabase) return { ok: false, message: 'Supabase authentication is not configured.' };
 
   const { error } = await supabase.auth.signInWithOtp({
     phone: e164Phone,
-    options: { shouldCreateUser: false },
+    options: { shouldCreateUser: options.shouldCreateUser === true },
   });
   if (error) return { ok: false, message: error.message || 'Unable to send verification code.' };
   return { ok: true, deliveryMode: 'supabase_auth' };
+}
+
+/**
+ * Starts phone signup through Supabase Auth. The caller must keep this behind
+ * the WhatsApp auth feature flag until the Send SMS Hook and Meta delivery
+ * have been verified in the live project.
+ */
+export async function sendSupabasePhoneSignupOtp(
+  e164Phone: string
+): Promise<SendWhatsAppOtpResult> {
+  if (!isSupabaseWhatsAppAuthEnabled()) {
+    return { ok: false, message: 'WhatsApp phone signup is not enabled yet.' };
+  }
+  return sendSupabasePhoneOtp(e164Phone, { shouldCreateUser: true });
 }
 
 export async function verifySupabasePhoneOtp(
