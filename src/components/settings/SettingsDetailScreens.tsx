@@ -2040,12 +2040,22 @@ export function SettingsDetailScreen({
               />
 
               <SettingsSaveFooter
-                label="Submit Rating"
+                label={feedbackSaving ? 'Submitting…' : 'Submit Rating'}
+                disabled={feedbackSaving}
                 onSave={() => {
-                  setRatingNote('');
-                  showSaved(
-                    `Thank you for rating KivoSell ${ratingValue}/5 stars!`
-                  );
+                  void (async () => {
+                    const result = await onSubmitFeedback?.({
+                      category: 'rating',
+                      rating: ratingValue,
+                      message: ratingNote.trim() || `Merchant rated KivoSell ${ratingValue}/5 stars.`,
+                    });
+                    if (result?.ok) {
+                      setRatingNote('');
+                      showSaved(`Thank you for rating KivoSell ${ratingValue}/5 stars!`);
+                    } else {
+                      setLocalToast(result?.error || 'Unable to submit rating.');
+                    }
+                  })();
                 }}
               />
             </div>
