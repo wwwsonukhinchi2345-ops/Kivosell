@@ -39,6 +39,7 @@ import { fetchOwnInventorySettings, saveOwnInventorySettings, type InventorySett
 import { fetchOwnCheckoutSettings, saveOwnCheckoutSettings, type CheckoutSettings } from '../services/checkoutSettingsService';
 import { fetchOwnReportSummary, submitOwnFeedback, type ReportPeriod, type ReportSummary } from '../services/reportsFeedbackService';
 import { submitOwnDemoRequest, type DemoRequestInput } from '../services/productDemoService';
+import { fetchOwnReferralSummary, saveOwnReferralProgram, createOwnReferralInvite, type ReferralSummary } from '../services/referralSettingsService';
 import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
 import type {
   CompanyDetailsData,
@@ -123,6 +124,10 @@ export function SettingsPage({
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [productDemoSaving, setProductDemoSaving] = useState(false);
   const [productDemoError, setProductDemoError] = useState<string | null>(null);
+  const [referralSummary, setReferralSummary] = useState<ReferralSummary>({ code: '', enabled: false, rewardType: 'fixed_credit', rewardValue: 0, terms: '', invitedCount: 0, rewardedCount: 0 });
+  const [referralLoading, setReferralLoading] = useState(false);
+  const [referralSaving, setReferralSaving] = useState(false);
+  const [referralError, setReferralError] = useState<string | null>(null);
 
   const loadCatalogueSettings = useCallback(async () => {
     setCatalogueSettingsLoading(true);
@@ -496,13 +501,41 @@ export function SettingsPage({
     return { ok: true };
   };
 
+  const loadReferralSummary = useCallback(async () => {
+    setReferralLoading(true); setReferralError(null);
+    const result = await fetchOwnReferralSummary();
+    setReferralLoading(false);
+    if (!result.ok) { setReferralError(result.error || 'Unable to load referrals.'); return; }
+    setReferralSummary(result.summary);
+  }, []);
+
+  const handleSaveReferral = async (input: { enabled: boolean; rewardType: string; rewardValue: number; terms: string }): Promise<{ ok: boolean; error?: string }> => {
+    setReferralSaving(true); setReferralError(null);
+    const result = await saveOwnReferralProgram(input);
+    setReferralSaving(false);
+    if (!result.ok) { const message = result.error || 'Unable to save referral programme.'; setReferralError(message); return { ok: false, error: message }; }
+    if (result.summary) setReferralSummary(result.summary);
+    return { ok: true };
+  };
+
+  const handleCreateReferralInvite = async (email: string): Promise<{ ok: boolean; error?: string }> => {
+    setReferralSaving(true); setReferralError(null);
+    const result = await createOwnReferralInvite(email);
+    if (result.ok) await loadReferralSummary();
+    setReferralSaving(false);
+    if (!result.ok) { const message = result.error || 'Unable to record invitation.'; setReferralError(message); return { ok: false, error: message }; }
+    return { ok: true };
+  };
+
   useEffect(() => {
     void loadCatalogueSettings();
     void loadResellerChannelSettings();
   }, [loadCatalogueSettings, loadResellerChannelSettings]);
 
   useEffect(() => {
-    if (activeOption === 'catalogue-settings') {
+    if (activeOption === 'refer-friend') {
+      void loadReferralSummary();
+    } else if (activeOption === 'catalogue-settings') {
       void loadCatalogueSettings();
     } else if (activeOption === 'reseller-channel') {
       void loadResellerChannelSettings();
@@ -529,7 +562,7 @@ export function SettingsPage({
     } else if (activeOption === 'inventory-settings') {
       void loadInventorySettings();
     }
-  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences, loadCustomerGroups, loadTaxSettings, loadCheckoutSettings, loadLanguageSettings, loadPrivacySettings, loadInventorySettings, loadReportSummary]);
+  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences, loadCustomerGroups, loadTaxSettings, loadCheckoutSettings, loadLanguageSettings, loadPrivacySettings, loadInventorySettings, loadReportSummary, loadReferralSummary]);
 
   const handleSaveCatalogueSettings = async (payload: {
     showPrices: boolean;
@@ -703,6 +736,13 @@ export function SettingsPage({
         productDemoSaving={productDemoSaving}
         productDemoError={productDemoError}
         onSubmitProductDemo={handleSubmitProductDemo}
+        referralSummary={referralSummary}
+        referralLoading={referralLoading}
+        referralSaving={referralSaving}
+        referralError={referralError}
+        onRetryLoadReferral={() => void loadReferralSummary()}
+        onSaveReferral={handleSaveReferral}
+        onCreateReferralInvite={handleCreateReferralInvite}
       />
     );
   }
