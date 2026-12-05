@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {
+  getMetaGraphApiVersion,
   hashOtp,
   isAllowedTruecallerEndpoint,
   isValidE164Phone,
@@ -102,4 +103,14 @@ test('phone signup session must match the verified phone number', async () => {
   assert.equal(isValidPhoneSignupSession(null, '+919876543210'), false);
   assert.equal(isValidPhoneSignupSession('', '+919876543210'), false);
   assert.equal(isValidPhoneSignupSession('+919876543211', '+919876543210'), false);
+});
+
+
+test('validates configurable Meta Graph API versions and uses a safe fallback', () => {
+  assert.equal(getMetaGraphApiVersion('v26.0'), 'v26.0');
+  assert.equal(getMetaGraphApiVersion(' v25.0 '), 'v25.0');
+  assert.equal(getMetaGraphApiVersion('v1.0'), 'v1.0');
+  assert.equal(getMetaGraphApiVersion('v26'), 'v21.0');
+  assert.equal(getMetaGraphApiVersion('https://attacker.example'), 'v21.0');
+  assert.equal(getMetaGraphApiVersion(undefined), 'v21.0');
 });
