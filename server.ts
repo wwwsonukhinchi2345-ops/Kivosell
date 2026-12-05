@@ -924,6 +924,12 @@ async function createApp() {
           : typeof refundPaise === 'number'
             ? refundPaise / 100
             : undefined,
+      gatewayRefundId:
+        typeof body.gatewayRefundId === 'string'
+          ? body.gatewayRefundId
+          : typeof refundEntity.id === 'string'
+            ? refundEntity.id
+            : undefined,
     });
 
     if (!result.ok) {
