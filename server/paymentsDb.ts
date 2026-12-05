@@ -1197,11 +1197,15 @@ export function processVerifiedWebhookEvent(params: {
       ? db
           .prepare(`SELECT * FROM payment_transactions WHERE gateway_order_id = ?`)
           .get(params.gatewayOrderId)
-      : params.transactionRef
+      : params.gatewayPaymentId
         ? db
-            .prepare(`SELECT * FROM payment_transactions WHERE transaction_ref = ?`)
-            .get(params.transactionRef)
-        : undefined
+            .prepare(`SELECT * FROM payment_transactions WHERE gateway_reference_id = ?`)
+            .get(params.gatewayPaymentId)
+        : params.transactionRef
+          ? db
+              .prepare(`SELECT * FROM payment_transactions WHERE transaction_ref = ?`)
+              .get(params.transactionRef)
+          : undefined
   ) as Record<string, unknown> | undefined;
 
   if (!row) {
