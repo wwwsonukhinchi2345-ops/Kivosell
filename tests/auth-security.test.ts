@@ -6,7 +6,8 @@ import {
   isAllowedTruecallerEndpoint,
   isValidE164Phone,
   isValidFlowMode,
-  verifyOtpHash,\n  verifyStandardWebhook,
+  verifyOtpHash,
+  verifyStandardWebhook,
 } from '../server/authSecurity.ts';
 
 test('accepts valid E.164 phone numbers and rejects malformed values', () => {
