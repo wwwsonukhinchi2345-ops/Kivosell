@@ -30,7 +30,7 @@ DROP POLICY IF EXISTS "Public can read products in published catalogues" ON publ
 CREATE POLICY "Public can read products in published catalogues"
   ON public.catalogue_products
   FOR SELECT
-  TO anon
+  TO anon, authenticated
   USING (
     EXISTS (
       SELECT 1
@@ -47,7 +47,7 @@ DROP POLICY IF EXISTS "Public can read products listed in published catalogues" 
 CREATE POLICY "Public can read products listed in published catalogues"
   ON public.products
   FOR SELECT
-  TO anon
+  TO anon, authenticated
   USING (
     EXISTS (
       SELECT 1
