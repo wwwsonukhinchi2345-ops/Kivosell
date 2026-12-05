@@ -53,6 +53,15 @@ Merged in PR #42:
 
 This does not yet enable or prove the live provider/hook configuration. Phone signup and Truecaller are not converted by this login change.
 
+### Browser authentication — signup implemented behind the same feature flag
+
+Merged in PRs #49 and #50:
+- Owner signup can collect a company name and mobile number and request a Supabase-generated OTP with `shouldCreateUser: true`.
+- Signup OTP verification requires a real Supabase session whose phone matches the submitted E.164 number.
+- After verification, the app creates or reuses the authenticated user's company record through the existing RLS-scoped `ensureCompanyForUser` helper before showing onboarding.
+- Signup OTP resend uses the Supabase signup path. The signup UI is hidden while `VITE_SUPABASE_WHATSAPP_AUTH_ENABLED` is `false`.
+- This is code-level implementation only; it does not prove the live Phone provider, Send SMS Hook, Meta template, or deployment environment are configured.
+
 ### Provider and hook configuration
 
 This is a dashboard operation and is intentionally not automated by a code change:
@@ -79,7 +88,7 @@ This is a dashboard operation and is intentionally not automated by a code chang
 - Supabase Phone provider / Send SMS Hook configuration has not yet been verified in the live project dashboard.
 - `SEND_SMS_HOOK_SECRET` must be set in the KivoSell server environment. Never expose it as a `VITE_*` variable.
 - The Meta sender credentials are currently read by the KivoSell server; they must remain server-side and be present in the deployment that hosts the hook endpoint.
-- `VITE_SUPABASE_WHATSAPP_AUTH_ENABLED` must remain `false` until the provider, hook, secret, Meta template, and deployment have been verified end-to-end.
+- `VITE_SUPABASE_WHATSAPP_AUTH_ENABLED` must remain `false` until the provider, hook, secret, Meta template, and deployment have been verified end-to-end. This keeps both phone login and phone signup hidden/disabled.
 - The existing custom OTP and Truecaller challenge stores are in-memory. They must not be treated as the source of truth after the Supabase Phone Auth path is enabled.
 - Phone signup and Truecaller are not covered by the new Supabase-backed login path yet.
 
