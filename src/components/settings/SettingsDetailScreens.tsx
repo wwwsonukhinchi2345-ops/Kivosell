@@ -20,6 +20,7 @@ import type { TaxSettings } from '../../services/taxSettingsService';
 import type { CheckoutSettings } from '../../services/checkoutSettingsService';
 import type { PrivacySettings } from '../../services/languagePrivacySettingsService';
 import type { InventorySettings } from '../../services/inventorySettingsService';
+import type { ReportPeriod, ReportSummary } from '../../services/reportsFeedbackService';
 import type {
   CompanyDetailsData,
   SettingsDemoState,
@@ -121,6 +122,13 @@ interface SettingsDetailScreenProps {
   onRetryLoadCustomerGroups?: () => void;
   onCreateCustomerGroup?: (input: { name: string; discountPercent: number | string }) => Promise<{ ok: boolean; error?: string }>;
   onDeleteCustomerGroup?: (groupId: string) => Promise<{ ok: boolean; error?: string }>;
+  reportSummary?: ReportSummary;
+  reportLoading?: boolean;
+  reportError?: string | null;
+  onLoadReportSummary?: (period: ReportPeriod) => Promise<void>;
+  feedbackSaving?: boolean;
+  feedbackError?: string | null;
+  onSubmitFeedback?: (input: { category: string; message: string; rating?: number }) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const LANGUAGES = [
@@ -230,6 +238,13 @@ export function SettingsDetailScreen({
   onRetryLoadCustomerGroups,
   onCreateCustomerGroup,
   onDeleteCustomerGroup,
+  reportSummary = { orderCount: 0, grossSales: 0, amountCollected: 0, outstandingAmount: 0 },
+  reportLoading = false,
+  reportError = null,
+  onLoadReportSummary,
+  feedbackSaving = false,
+  feedbackError = null,
+  onSubmitFeedback,
 }: SettingsDetailScreenProps) {
   const [localToast, setLocalToast] = useState<string | null>(null);
 
@@ -892,7 +907,7 @@ export function SettingsDetailScreen({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <select
                   value={reportPeriod}
-                  onChange={(e) => setReportPeriod(e.target.value)}
+                  onChange={(e) => { const next = e.target.value as ReportPeriod; setReportPeriod(next); void onLoadReportSummary?.(next); }}
                   className="h-11 rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm text-white focus:border-[#00C6E8] focus:outline-none"
                 >
                   <option value="Today">Today</option>
@@ -902,9 +917,15 @@ export function SettingsDetailScreen({
                 </select>
                 <button
                   type="button"
-                  onClick={() =>
-                    showSaved(`Exported ${reportPeriod} summary report (demo).`)
-                  }
+                  onClick={() => {
+                    const csv = ['Metric,Value', `Orders,${reportSummary.orderCount}`, `Gross Sales,${reportSummary.grossSales}`, `Collected,${reportSummary.amountCollected}`, `Outstanding,${reportSummary.outstandingAmount}`].join('\n');
+                    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `kivosell-report-${reportPeriod.toLowerCase().replaceAll(' ', '-')}.csv`;
+                    link.click();
+                    URL.revokeObjectURL(url);
+                  }}
                   className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-xs sm:text-sm font-bold text-white"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
@@ -912,11 +933,15 @@ export function SettingsDetailScreen({
                 </button>
               </div>
 
+              {reportError && <p role="alert" className="text-sm text-rose-300">{reportError}</p>}
+              {reportLoading && <p className="text-xs text-[#94A3B8]">Loading report data…</p>}
+              {reportError && <p role="alert" className="text-sm text-rose-300">{reportError}</p>}
+              {reportLoading && <p className="text-xs text-[#94A3B8]">Loading report data…</p>}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {[
-                  { label: 'Total Views', value: '0' },
-                  { label: 'Catalogue Shares', value: '0' },
-                  { label: 'Orders Received', value: '0' },
+                  { label: 'Orders Received', value: String(reportSummary.orderCount) },
+                  { label: 'Gross Sales', value: reportSummary.grossSales.toLocaleString('en-IN', { style: 'currency', currency: 'INR' }) },
+                  { label: 'Amount Collected', value: reportSummary.amountCollected.toLocaleString('en-IN', { style: 'currency', currency: 'INR' }) },
                 ].map((stat) => (
                   <div
                     key={stat.label}
@@ -1954,16 +1979,18 @@ export function SettingsDetailScreen({
               </div>
 
               <SettingsSaveFooter
-                label="Submit Feedback"
+                label={feedbackSaving ? "Submitting…" : "Submit Feedback"}
+                disabled={feedbackSaving}
                 onSave={() => {
                   if (!feedbackMessage.trim()) {
                     setLocalToast('Please enter your suggestion first.');
                     return;
                   }
-                  setFeedbackMessage('');
-                  showSaved(
-                    'Thank you! Your feedback has been recorded (demo).'
-                  );
+                  void (async () => {
+                    const result = await onSubmitFeedback?.({ category: feedbackCategory, message: feedbackMessage });
+                    if (result?.ok) { setFeedbackMessage(''); showSaved('Thank you! Your feedback has been submitted.'); }
+                    else setLocalToast(result?.error || 'Unable to submit feedback.');
+                  })();
                 }}
               />
             </div>

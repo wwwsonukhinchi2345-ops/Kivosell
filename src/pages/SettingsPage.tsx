@@ -37,6 +37,7 @@ import { fetchOwnTaxSettings, saveOwnTaxSettings, type TaxSettings } from '../se
 import { fetchOwnLanguageSettings, saveOwnLanguageSettings, fetchOwnPrivacySettings, saveOwnPrivacySettings, type PrivacySettings } from '../services/languagePrivacySettingsService';
 import { fetchOwnInventorySettings, saveOwnInventorySettings, type InventorySettings } from '../services/inventorySettingsService';
 import { fetchOwnCheckoutSettings, saveOwnCheckoutSettings, type CheckoutSettings } from '../services/checkoutSettingsService';
+import { fetchOwnReportSummary, submitOwnFeedback, type ReportPeriod, type ReportSummary } from '../services/reportsFeedbackService';
 import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
 import type {
   CompanyDetailsData,
@@ -114,6 +115,11 @@ export function SettingsPage({
   const [checkoutSettingsLoading, setCheckoutSettingsLoading] = useState(false);
   const [checkoutSettingsSaving, setCheckoutSettingsSaving] = useState(false);
   const [checkoutSettingsError, setCheckoutSettingsError] = useState<string | null>(null);
+  const [reportSummary, setReportSummary] = useState<ReportSummary>({ orderCount: 0, grossSales: 0, amountCollected: 0, outstandingAmount: 0 });
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [feedbackSaving, setFeedbackSaving] = useState(false);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
 
   const loadCatalogueSettings = useCallback(async () => {
     setCatalogueSettingsLoading(true);
@@ -459,6 +465,21 @@ export function SettingsPage({
     return { ok: true };
   };
 
+  const loadReportSummary = useCallback(async (period: ReportPeriod = 'Last 30 Days') => {
+    setReportLoading(true); setReportError(null);
+    const result = await fetchOwnReportSummary(period);
+    setReportLoading(false);
+    if (!result.ok) { setReportError(result.error || 'Unable to load reports.'); return; }
+    setReportSummary(result.summary);
+  }, []);
+  const handleSubmitFeedback = async (input: { category: string; message: string; rating?: number }) => {
+    setFeedbackSaving(true); setFeedbackError(null);
+    const result = await submitOwnFeedback(input);
+    setFeedbackSaving(false);
+    if (!result.ok) { const message = result.error || 'Unable to submit feedback.'; setFeedbackError(message); return { ok: false, error: message }; }
+    return { ok: true };
+  };
+
   useEffect(() => {
     void loadCatalogueSettings();
     void loadResellerChannelSettings();
@@ -492,7 +513,7 @@ export function SettingsPage({
     } else if (activeOption === 'inventory-settings') {
       void loadInventorySettings();
     }
-  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences, loadCustomerGroups, loadTaxSettings, loadCheckoutSettings, loadLanguageSettings, loadPrivacySettings, loadInventorySettings]);
+  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences, loadCustomerGroups, loadTaxSettings, loadCheckoutSettings, loadLanguageSettings, loadPrivacySettings, loadInventorySettings, loadReportSummary]);
 
   const handleSaveCatalogueSettings = async (payload: {
     showPrices: boolean;
@@ -656,6 +677,13 @@ export function SettingsPage({
         onRetryLoadCustomerGroups={() => void loadCustomerGroups()}
         onCreateCustomerGroup={handleCreateCustomerGroup}
         onDeleteCustomerGroup={handleDeleteCustomerGroup}
+        reportSummary={reportSummary}
+        reportLoading={reportLoading}
+        reportError={reportError}
+        onLoadReportSummary={loadReportSummary}
+        feedbackSaving={feedbackSaving}
+        feedbackError={feedbackError}
+        onSubmitFeedback={handleSubmitFeedback}
       />
     );
   }
