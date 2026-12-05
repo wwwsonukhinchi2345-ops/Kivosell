@@ -66,7 +66,10 @@ export async function saveOwnPaymentGatewayPreferences(input: PaymentGatewayPref
   if ('error' in ctx) return { ok: false, settings: DEFAULT_SETTINGS, error: ctx.error };
 
   const upiId = input.upiId.trim();
-  if (input.upiEnabled && upiId && !/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) {
+  if (input.upiEnabled && !upiId) {
+    return { ok: false, settings: input, error: 'Enter your UPI ID before enabling UPI payments.' };
+  }
+  if (input.upiEnabled && !/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) {
     return { ok: false, settings: input, error: 'Enter a valid UPI ID, for example store@upi.' };
   }
 
