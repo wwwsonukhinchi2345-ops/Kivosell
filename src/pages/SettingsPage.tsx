@@ -124,7 +124,7 @@ export function SettingsPage({
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [productDemoSaving, setProductDemoSaving] = useState(false);
   const [productDemoError, setProductDemoError] = useState<string | null>(null);
-  const [referralSummary, setReferralSummary] = useState<ReferralSummary>({ code: '', enabled: false, rewardType: 'store_credit', rewardValue: 0, terms: '', invitedCount: 0, rewardedCount: 0 });
+  const [referralSummary, setReferralSummary] = useState<ReferralSummary>({ code: '', enabled: false, rewardType: 'fixed_credit', rewardValue: 0, terms: '', invitedCount: 0, rewardedCount: 0 });
   const [referralLoading, setReferralLoading] = useState(false);
   const [referralSaving, setReferralSaving] = useState(false);
   const [referralError, setReferralError] = useState<string | null>(null);
