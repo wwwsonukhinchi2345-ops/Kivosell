@@ -885,7 +885,10 @@ async function createApp() {
       return;
     }
 
-    const refundPaise = refundEntity.amount;
+    const refundPaise =
+      typeof refundEntity.amount === 'number'
+        ? refundEntity.amount
+        : paymentEntity.amount_refunded;
     const result = processVerifiedWebhookEvent({
       rawBody,
       signatureHeader,
@@ -923,6 +926,12 @@ async function createApp() {
           ? body.refundAmount
           : typeof refundPaise === 'number'
             ? refundPaise / 100
+            : undefined,
+      gatewayRefundId:
+        typeof body.gatewayRefundId === 'string'
+          ? body.gatewayRefundId
+          : typeof refundEntity.id === 'string'
+            ? refundEntity.id
             : undefined,
     });
 
