@@ -586,6 +586,7 @@ export default function App() {
       const sessionUser = data.session?.user ?? null;
       if (
         error ||
+        !sessionUser ||
         !hasMatchingPhoneAuthSession(
           verificationPayload.provider,
           sessionUser?.phone,
