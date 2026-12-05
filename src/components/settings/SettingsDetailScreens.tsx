@@ -20,6 +20,7 @@ import type { TaxSettings } from '../../services/taxSettingsService';
 import type { CheckoutSettings } from '../../services/checkoutSettingsService';
 import type { PrivacySettings } from '../../services/languagePrivacySettingsService';
 import type { InventorySettings } from '../../services/inventorySettingsService';
+import type { ReportPeriod, ReportSummary } from '../../services/reportsFeedbackService';
 import type {
   CompanyDetailsData,
   SettingsDemoState,
