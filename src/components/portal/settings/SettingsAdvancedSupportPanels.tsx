@@ -349,7 +349,7 @@ export function PlansAndBillingPanel({
               Plans and Billing
             </h2>
             <p className="mt-0.5 text-xs text-[#94A3B8]">
-              Workspace usage overview and demo subscription tier selector (no real billing charges).
+              Usage overview and plan preview. Selection is saved in this workspace on this device; payments and invoices are not connected yet.
             </p>
           </div>
         </div>
@@ -551,6 +551,14 @@ export function SupportAndMorePanel({
   const [kbQuery, setKbQuery] = useState('');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
+  const [activeWalkthrough, setActiveWalkthrough] = useState<number | null>(null);
+
+  const walkthroughs = [
+    { title: 'Verify Company Details & Store Logo', instructions: ['Open Company Details from Account Settings.', 'Enter your business name, contact number, address and GST details.', 'Upload your business logo, then save the company profile.'] },
+    { title: 'Create Wholesale Catalogues & Add Products', instructions: ['Open Catalogues and create a catalogue with a clear title.', 'Add products with photos, wholesale prices, SKU and minimum order quantity.', 'Review the catalogue and publish it when the details are ready.'] },
+    { title: 'Choose a Storefront Theme & Publish', instructions: ['Open Store Builder and choose a theme that suits your business.', 'Customize the storefront profile, sections, navigation and contact details.', 'Preview the storefront, then use Publish when you are ready to make it public.'] },
+    { title: 'Process Buyer Orders & Review Reports', instructions: ['Open Orders to review incoming buyer enquiries and order details.', 'Update each order through the available status workflow as it is processed.', 'Open Reports to review order and sales activity for your workspace.'] },
+  ];
 
   const referralCode = `KIVO-${businessName.replace(/[^A-Za-z0-9]/g, '').slice(0, 5).toUpperCase() || 'TRADE'}-26`;
   const referralUrl = `https://kivosell.store/refer/${referralCode}`;
@@ -589,37 +597,26 @@ export function SupportAndMorePanel({
   };
 
   if (subNavId === 'set-demo') {
+    const selectedWalkthrough = activeWalkthrough === null ? null : walkthroughs[activeWalkthrough];
     return (
       <div className="space-y-6">
         <div className="rounded-2xl border border-[#1E2D47] bg-[#101C32] p-6 flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1261FF]/20 text-[#00C6E8]">
-            <PlayCircle className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="font-display text-lg font-bold text-white">
-              Product Demo
-            </h2>
-            <p className="mt-0.5 text-xs text-[#94A3B8]">
-              Interactive walkthrough milestones to get your KivoSell merchant storefront live in minutes.
-            </p>
-          </div>
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1261FF]/20 text-[#00C6E8]"><PlayCircle className="h-5 w-5" /></div>
+          <div><h2 className="font-display text-lg font-bold text-white">Product Demo</h2><p className="mt-0.5 text-xs text-[#94A3B8]">Follow these interactive, step-by-step guides to set up your KivoSell merchant storefront.</p></div>
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {[
-            '1. Verify Company Details & Store Logo',
-            '2. Create Wholesale Catalogues & Add Products',
-            '3. Pick a Storefront Theme & Publish Store',
-            '4. Process Buyer Orders & Export Reports',
-          ].map((step) => (
-            <div
-              key={step}
-              className="rounded-2xl border border-[#1E2D47] bg-[#101C32] p-5 flex items-center gap-3"
-            >
-              <Sparkles className="h-4 w-4 shrink-0 text-[#00C6E8]" />
-              <span className="text-sm font-semibold text-white">{step}</span>
+        {selectedWalkthrough ? (
+          <section className="rounded-2xl border border-[#1E2D47] bg-[#101C32] p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-semibold text-[#00C6E8]">Step {activeWalkthrough! + 1} of {walkthroughs.length}</span><button type="button" onClick={() => setActiveWalkthrough(null)} className="text-xs font-semibold text-[#94A3B8] hover:text-white">All walkthroughs</button></div>
+            <h3 className="font-display text-lg font-bold text-white">{selectedWalkthrough.title}</h3>
+            <ol className="space-y-3">{selectedWalkthrough.instructions.map((instruction,index)=><li key={instruction} className="flex items-start gap-3 rounded-xl border border-[#1E2D47] bg-[#0D1729] p-4"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1261FF]/20 text-xs font-bold text-[#00C6E8]">{index+1}</span><p className="text-sm leading-6 text-[#CBD5E1]">{instruction}</p></li>)}</ol>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1E2D47] pt-4">
+              <button type="button" disabled={activeWalkthrough === 0} onClick={() => setActiveWalkthrough(current => current === null ? null : Math.max(0,current-1))} className="min-h-[38px] rounded-xl border border-[#1E2D47] px-4 text-xs font-semibold text-[#94A3B8] disabled:opacity-40">Previous</button>
+              {activeWalkthrough! < walkthroughs.length-1 ? <button type="button" onClick={() => setActiveWalkthrough(current => current === null ? null : Math.min(walkthroughs.length-1,current+1))} className="min-h-[38px] rounded-xl bg-[#1261FF] px-5 text-xs font-semibold text-white">Next walkthrough</button> : <button type="button" onClick={() => {setActiveWalkthrough(null);onNotify('You completed the KivoSell setup walkthrough.');}} className="min-h-[38px] rounded-xl bg-[#1261FF] px-5 text-xs font-semibold text-white">Finish walkthrough</button>}
             </div>
-          ))}
-        </div>
+          </section>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{walkthroughs.map((walkthrough,index)=><button key={walkthrough.title} type="button" onClick={()=>setActiveWalkthrough(index)} className="rounded-2xl border border-[#1E2D47] bg-[#101C32] p-5 text-left transition-colors hover:border-[#00C6E8]/60"><div className="flex items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1261FF]/20 text-[#00C6E8]"><Sparkles className="h-4 w-4" /></span><span className="text-xs font-semibold text-[#00C6E8]">Step {index+1} of 4</span></div><p className="mt-3 text-sm font-semibold text-white">{walkthrough.title}</p><p className="mt-2 text-xs text-[#94A3B8]">Open guided instructions</p></button>)}</div>
+        )}
       </div>
     );
   }
