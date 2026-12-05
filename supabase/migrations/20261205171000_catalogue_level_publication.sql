@@ -3,6 +3,12 @@
 ALTER TABLE public.catalogues
   ADD COLUMN IF NOT EXISTS is_published boolean NOT NULL DEFAULT false;
 
+-- Preserve the pre-migration public behaviour of existing catalogues.
+-- The application previously treated every existing catalogue as published.
+UPDATE public.catalogues
+SET is_published = true
+WHERE is_published = false;
+
 -- Signed-in visitors must receive the same published storefront visibility as anonymous visitors.
 DROP POLICY IF EXISTS "Public can read published storefront settings" ON public.public_storefront_settings;
 CREATE POLICY "Public can read published storefront settings"
