@@ -15,6 +15,7 @@ import { useState } from 'react';
 import type { CustomFieldRecord, CustomFieldUiType } from '../../services/customFieldsService';
 import type { CouponRecord } from '../../services/couponsService';
 import type { ShippingSettings } from '../../services/shippingSettingsService';
+import type { CustomerGroupRecord } from '../../services/customerGroupsService';
 import type {
   CompanyDetailsData,
   SettingsDemoState,
@@ -84,6 +85,13 @@ interface SettingsDetailScreenProps {
   paymentGatewayError?: string | null;
   onRetryLoadPaymentGateway?: () => void;
   onSavePaymentGateway?: (settings: { codEnabled: boolean; upiEnabled: boolean; onlineEnabled: boolean; upiId: string }) => Promise<{ ok: boolean; error?: string }>;
+  customerGroups?: CustomerGroupRecord[];
+  customerGroupsLoading?: boolean;
+  customerGroupsSaving?: boolean;
+  customerGroupsError?: string | null;
+  onRetryLoadCustomerGroups?: () => void;
+  onCreateCustomerGroup?: (input: { name: string; discountPercent: number | string }) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteCustomerGroup?: (groupId: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const LANGUAGES = [
@@ -161,6 +169,13 @@ export function SettingsDetailScreen({
   paymentGatewayError = null,
   onRetryLoadPaymentGateway,
   onSavePaymentGateway,
+  customerGroups = demoState.customerGroups,
+  customerGroupsLoading = false,
+  customerGroupsSaving = false,
+  customerGroupsError = null,
+  onRetryLoadCustomerGroups,
+  onCreateCustomerGroup,
+  onDeleteCustomerGroup,
 }: SettingsDetailScreenProps) {
   const [localToast, setLocalToast] = useState<string | null>(null);
 
@@ -1596,62 +1611,60 @@ export function SettingsDetailScreen({
           subtitle: 'Segment buyers for special pricing and access',
           body: (
             <div className="space-y-5">
+              {customerGroupsError && (
+                <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">
+                  {customerGroupsError}
+                  {onRetryLoadCustomerGroups && <button type="button" onClick={onRetryLoadCustomerGroups} className="ml-2 underline">Retry</button>}
+                </div>
+              )}
               <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5">
                 <h2 className="font-display text-base font-bold text-white">
-                  Groups ({demoState.customerGroups.length})
+                  Groups ({customerGroups.length})
                 </h2>
-                <div className="mt-3 divide-y divide-[#162747]">
-                  {demoState.customerGroups.map((group) => (
-                    <div
-                      key={group.id}
-                      className="flex items-center justify-between gap-3 py-3"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold text-white">
-                          {group.name}
-                        </p>
-                        <p className="text-xs text-[#94A3B8]">
-                          {group.discountPercent}% discount ·{' '}
-                          {group.memberCount} customers
-                        </p>
+                {customerGroupsLoading ? <p className="py-4 text-sm text-[#94A3B8]">Loading customer groups...</p> : (
+                  <div className="mt-3 divide-y divide-[#162747]">
+                    {customerGroups.length === 0 && <p className="py-4 text-sm text-[#94A3B8]">No customer groups yet.</p>}
+                    {customerGroups.map((group) => (
+                      <div key={group.id} className="flex items-center justify-between gap-3 py-3">
+                        <div>
+                          <p className="text-sm font-semibold text-white">{group.name}</p>
+                          <p className="text-xs text-[#94A3B8]">{group.discountPercent}% discount · {group.memberCount} customers</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={customerGroupsSaving}
+                          onClick={async () => {
+                            if (!onDeleteCustomerGroup || customerGroupsSaving) return;
+                            const result = await onDeleteCustomerGroup(group.id);
+                            if (result.ok) showSaved(`Removed ${group.name}.`);
+                            else setLocalToast(result.error || 'Unable to remove customer group.');
+                          }}
+                          aria-label={`Remove ${group.name}`}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#1B2E52] bg-[#081020] text-[#94A3B8] hover:text-rose-300 disabled:opacity-50"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onUpdateDemoState((prev) => ({
-                            ...prev,
-                            customerGroups: prev.customerGroups.filter(
-                              (g) => g.id !== group.id
-                            ),
-                          }));
-                          showSaved(`Removed ${group.name}.`);
-                        }}
-                        aria-label={`Remove ${group.name}`}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#1B2E52] bg-[#081020] text-[#94A3B8] hover:text-rose-300"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5">
-                <h3 className="font-display text-sm font-bold text-white">
-                  Create Customer Group
-                </h3>
+                <h3 className="font-display text-sm font-bold text-white">Create Customer Group</h3>
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <input
                     type="text"
                     value={newGroupName}
                     onChange={(e) => setNewGroupName(e.target.value)}
                     placeholder="Group name (e.g. Distributors)"
+                    maxLength={80}
                     className="h-11 rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-[#00C6E8] focus:outline-none sm:col-span-2"
                   />
                   <input
                     type="number"
                     min={0}
-                    max={80}
+                    max={100}
                     value={newGroupDiscount}
                     onChange={(e) => setNewGroupDiscount(e.target.value)}
                     placeholder="Discount %"
@@ -1661,30 +1674,20 @@ export function SettingsDetailScreen({
                 <div className="mt-4 flex justify-end">
                   <button
                     type="button"
-                    onClick={() => {
-                      if (!newGroupName.trim()) {
-                        setLocalToast('Please enter a group name.');
-                        return;
-                      }
-                      onUpdateDemoState((prev) => ({
-                        ...prev,
-                        customerGroups: [
-                          ...prev.customerGroups,
-                          {
-                            id: `cg-${Date.now()}`,
-                            name: newGroupName.trim(),
-                            discountPercent: Number(newGroupDiscount) || 0,
-                            memberCount: 0,
-                          },
-                        ],
-                      }));
-                      setNewGroupName('');
-                      showSaved('Customer group created.');
+                    disabled={customerGroupsSaving || customerGroupsLoading}
+                    onClick={async () => {
+                      if (!newGroupName.trim()) { setLocalToast('Please enter a group name.'); return; }
+                      if (!onCreateCustomerGroup || customerGroupsSaving) return;
+                      const result = await onCreateCustomerGroup({ name: newGroupName.trim(), discountPercent: newGroupDiscount });
+                      if (result.ok) {
+                        setNewGroupName('');
+                        showSaved('Customer group created.');
+                      } else setLocalToast(result.error || 'Unable to create customer group.');
                     }}
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-sm font-bold text-white"
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-sm font-bold text-white disabled:opacity-50"
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>Add Group</span>
+                    <span>{customerGroupsSaving ? 'Saving...' : 'Add Group'}</span>
                   </button>
                 </div>
               </div>
