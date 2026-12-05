@@ -11,7 +11,8 @@ import {
   Trash2,
   UserPlus,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import QRCode from 'qrcode';
 import type { CustomFieldRecord, CustomFieldUiType } from '../../services/customFieldsService';
 import type { CouponRecord } from '../../services/couponsService';
 import type { ShippingSettings } from '../../services/shippingSettingsService';
@@ -268,6 +269,9 @@ export function SettingsDetailScreen({
   onCreateReferralInvite,
 }: SettingsDetailScreenProps) {
   const [localToast, setLocalToast] = useState<string | null>(null);
+  const companyQrCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [companyQrError, setCompanyQrError] = useState<string | null>(null);
+
 
   // Local inputs for interactive demo forms
   const [newMemberName, setNewMemberName] = useState('');
@@ -329,6 +333,17 @@ export function SettingsDetailScreen({
       .replace(/^-|-$/g, '') || 'your-store';
 
   const storeUrl = `https://kivosell.app/${storeSlug}`;
+  useEffect(() => {
+    if (sectionId !== 'company-qr' || !companyQrCanvasRef.current || !storeUrl) return;
+    setCompanyQrError(null);
+    void QRCode.toCanvas(companyQrCanvasRef.current, storeUrl, {
+      width: 256,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#050B18', light: '#FFFFFF' },
+    }).catch(() => setCompanyQrError('Unable to generate the store QR code. Please try again.'));
+  }, [sectionId, storeUrl]);
+
 
   const renderContent = () => {
     switch (sectionId) {
@@ -859,13 +874,14 @@ export function SettingsDetailScreen({
               </p>
               <p className="mt-0.5 text-xs text-[#94A3B8]">{storeUrl}</p>
 
-              <div className="mx-auto my-6 flex h-52 w-52 items-center justify-center rounded-3xl border border-[#1E355E] bg-white p-4 shadow-xl">
-                <QrCode
-                  className="h-40 w-40 text-[#050B18]"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
+              <div className="mx-auto my-6 flex min-h-52 w-52 items-center justify-center rounded-3xl border border-[#1E355E] bg-white p-3 shadow-xl">
+                <canvas
+                  ref={companyQrCanvasRef}
+                  aria-label={`QR code for ${company.companyName.trim() || 'your KivoSell Store'}`}
+                  className="h-48 w-48 max-w-full"
                 />
               </div>
+              {companyQrError && <p role="alert" className="mb-3 text-xs text-rose-300">{companyQrError}</p>}
 
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
@@ -880,9 +896,18 @@ export function SettingsDetailScreen({
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    showSaved('QR code poster prepared for download.')
-                  }
+                  onClick={() => {
+                    const canvas = companyQrCanvasRef.current;
+                    if (!canvas || !storeUrl) {
+                      setCompanyQrError('QR code is not ready yet. Please try again.');
+                      return;
+                    }
+                    const link = document.createElement('a');
+                    link.href = canvas.toDataURL('image/png');
+                    link.download = 'kivosell-store-qr.png';
+                    link.click();
+                    showSaved('Store QR code downloaded.');
+                  }}
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-5 text-sm font-bold text-white hover:brightness-110"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
