@@ -74,6 +74,11 @@ interface SettingsDetailScreenProps {
   shippingError?: string | null;
   onRetryLoadShipping?: () => void;
   onSaveShipping?: (settings: ShippingSettings) => Promise<{ ok: boolean; error?: string }>;
+  facebookPixelLoading?: boolean;
+  facebookPixelSaving?: boolean;
+  facebookPixelError?: string | null;
+  onRetryLoadFacebookPixel?: () => void;
+  onSaveFacebookPixel?: (settings: { pixelId: string; trackViewContent: boolean; trackAddToCart: boolean; trackPurchase: boolean }) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const LANGUAGES = [
@@ -141,6 +146,11 @@ export function SettingsDetailScreen({
   shippingError = null,
   onRetryLoadShipping,
   onSaveShipping,
+  facebookPixelLoading = false,
+  facebookPixelSaving = false,
+  facebookPixelError = null,
+  onRetryLoadFacebookPixel,
+  onSaveFacebookPixel,
 }: SettingsDetailScreenProps) {
   const [localToast, setLocalToast] = useState<string | null>(null);
 
@@ -1272,62 +1282,62 @@ export function SettingsDetailScreen({
           subtitle: 'Connect Meta Pixel events for catalogue ads',
           body: (
             <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5 sm:p-6">
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
-                Meta / Facebook Pixel ID
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={demoState.facebookPixelId}
-                onChange={(e) =>
-                  onUpdateDemoState((prev) => ({
-                    ...prev,
-                    facebookPixelId: e.target.value,
-                  }))
-                }
-                placeholder="e.g. 142536475869701"
-                className="h-12 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-4 text-sm tabular-nums text-white placeholder:text-slate-500 focus:border-[#00C6E8] focus:outline-none"
-              />
-
-              <div className="mt-4 divide-y divide-[#162747]">
-                <SettingsToggleRow
-                  label="Track ViewContent"
-                  description="Fire event when buyers view a product or catalogue"
-                  checked={demoState.trackViewContent}
-                  onChange={(val) =>
-                    onUpdateDemoState((prev) => ({
-                      ...prev,
-                      trackViewContent: val,
-                    }))
-                  }
-                />
-                <SettingsToggleRow
-                  label="Track AddToCart"
-                  description="Fire event when buyers add items to their enquiry cart"
-                  checked={demoState.trackAddToCart}
-                  onChange={(val) =>
-                    onUpdateDemoState((prev) => ({
-                      ...prev,
-                      trackAddToCart: val,
-                    }))
-                  }
-                />
-                <SettingsToggleRow
-                  label="Track Purchase"
-                  description="Fire event when an order is placed"
-                  checked={demoState.trackPurchase}
-                  onChange={(val) =>
-                    onUpdateDemoState((prev) => ({
-                      ...prev,
-                      trackPurchase: val,
-                    }))
-                  }
-                />
-              </div>
-
-              <SettingsSaveFooter
-                onSave={() => showSaved('Facebook Pixel settings saved.')}
-              />
+              {facebookPixelError && (
+                <div role="alert" className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">
+                  {facebookPixelError}
+                  {onRetryLoadFacebookPixel && <button type="button" onClick={onRetryLoadFacebookPixel} className="ml-2 underline">Retry</button>}
+                </div>
+              )}
+              {facebookPixelLoading ? <p className="text-sm text-[#94A3B8]">Loading Facebook Pixel settings...</p> : (
+                <>
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
+                    Meta / Facebook Pixel ID
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={demoState.facebookPixelId}
+                    onChange={(e) => onUpdateDemoState((prev) => ({ ...prev, facebookPixelId: e.target.value }))}
+                    placeholder="e.g. 142536475869701"
+                    className="h-12 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-4 text-sm tabular-nums text-white placeholder:text-slate-500 focus:border-[#00C6E8] focus:outline-none"
+                  />
+                  <div className="mt-4 divide-y divide-[#162747]">
+                    <SettingsToggleRow
+                      label="Track ViewContent"
+                      description="Fire event when buyers view a product or catalogue"
+                      checked={demoState.trackViewContent}
+                      onChange={(val) => onUpdateDemoState((prev) => ({ ...prev, trackViewContent: val }))}
+                    />
+                    <SettingsToggleRow
+                      label="Track AddToCart"
+                      description="Fire event when buyers add items to their enquiry cart"
+                      checked={demoState.trackAddToCart}
+                      onChange={(val) => onUpdateDemoState((prev) => ({ ...prev, trackAddToCart: val }))}
+                    />
+                    <SettingsToggleRow
+                      label="Track Purchase"
+                      description="Fire event when an order is placed"
+                      checked={demoState.trackPurchase}
+                      onChange={(val) => onUpdateDemoState((prev) => ({ ...prev, trackPurchase: val }))}
+                    />
+                  </div>
+                  <SettingsSaveFooter
+                    label={facebookPixelSaving ? 'Saving...' : 'Save Changes'}
+                    disabled={facebookPixelSaving}
+                    onSave={async () => {
+                      if (!onSaveFacebookPixel || facebookPixelSaving) return;
+                      const result = await onSaveFacebookPixel({
+                        pixelId: demoState.facebookPixelId,
+                        trackViewContent: demoState.trackViewContent,
+                        trackAddToCart: demoState.trackAddToCart,
+                        trackPurchase: demoState.trackPurchase,
+                      });
+                      if (result.ok) showSaved('Facebook Pixel settings saved.');
+                      else setLocalToast(result.error || 'Unable to save Facebook Pixel settings.');
+                    }}
+                  />
+                </>
+              )}
             </div>
           ),
         };

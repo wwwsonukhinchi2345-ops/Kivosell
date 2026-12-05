@@ -30,6 +30,7 @@ import {
   type CouponRecord,
 } from '../services/couponsService';
 import { fetchOwnShippingSettings, saveOwnShippingSettings, type ShippingSettings } from '../services/shippingSettingsService';
+import { fetchOwnFacebookPixelSettings, saveOwnFacebookPixelSettings, type FacebookPixelSettings } from '../services/facebookPixelSettingsService';
 import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
 import type {
   CompanyDetailsData,
@@ -81,6 +82,9 @@ export function SettingsPage({
   const [shippingLoading, setShippingLoading] = useState(false);
   const [shippingSaving, setShippingSaving] = useState(false);
   const [shippingError, setShippingError] = useState<string | null>(null);
+  const [facebookPixelLoading, setFacebookPixelLoading] = useState(false);
+  const [facebookPixelSaving, setFacebookPixelSaving] = useState(false);
+  const [facebookPixelError, setFacebookPixelError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const loadCatalogueSettings = useCallback(async () => {
@@ -164,6 +168,41 @@ export function SettingsPage({
     setShippingSaving(false);
     if (!res.ok) { const message = res.error || 'Unable to save shipping settings.'; setShippingError(message); return { ok: false, error: message }; }
     setDemoState((prev) => ({ ...prev, shippingMode: res.settings.mode, flatShippingFee: res.settings.flatFee, freeShippingThreshold: res.settings.freeThreshold }));
+    return { ok: true };
+  };
+
+  const loadFacebookPixelSettings = useCallback(async () => {
+    setFacebookPixelLoading(true);
+    setFacebookPixelError(null);
+    const res = await fetchOwnFacebookPixelSettings();
+    setFacebookPixelLoading(false);
+    if (!res.ok) { setFacebookPixelError(res.error || 'Unable to load Facebook Pixel settings.'); return; }
+    setDemoState((prev) => ({
+      ...prev,
+      facebookPixelId: res.settings.pixelId,
+      trackViewContent: res.settings.trackViewContent,
+      trackAddToCart: res.settings.trackAddToCart,
+      trackPurchase: res.settings.trackPurchase,
+    }));
+  }, []);
+
+  const handleSaveFacebookPixelSettings = async (settings: FacebookPixelSettings): Promise<{ ok: boolean; error?: string }> => {
+    setFacebookPixelSaving(true);
+    setFacebookPixelError(null);
+    const res = await saveOwnFacebookPixelSettings(settings);
+    setFacebookPixelSaving(false);
+    if (!res.ok) {
+      const message = res.error || 'Unable to save Facebook Pixel settings.';
+      setFacebookPixelError(message);
+      return { ok: false, error: message };
+    }
+    setDemoState((prev) => ({
+      ...prev,
+      facebookPixelId: res.settings.pixelId,
+      trackViewContent: res.settings.trackViewContent,
+      trackAddToCart: res.settings.trackAddToCart,
+      trackPurchase: res.settings.trackPurchase,
+    }));
     return { ok: true };
   };
 
@@ -258,8 +297,10 @@ export function SettingsPage({
       void loadCoupons();
     } else if (activeOption === 'shipping-cost') {
       void loadShippingSettings();
+    } else if (activeOption === 'facebook-pixel') {
+      void loadFacebookPixelSettings();
     }
-  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings]);
+  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings]);
 
   const handleSaveCatalogueSettings = async (payload: {
     showPrices: boolean;
@@ -381,6 +422,11 @@ export function SettingsPage({
         shippingError={shippingError}
         onRetryLoadShipping={() => void loadShippingSettings()}
         onSaveShipping={(settings) => handleSaveShippingSettings(settings)}
+        facebookPixelLoading={facebookPixelLoading}
+        facebookPixelSaving={facebookPixelSaving}
+        facebookPixelError={facebookPixelError}
+        onRetryLoadFacebookPixel={() => void loadFacebookPixelSettings()}
+        onSaveFacebookPixel={(settings) => handleSaveFacebookPixelSettings(settings)}
       />
     );
   }
