@@ -39,7 +39,6 @@ import {
 import {
   getSupabaseServerClient,
   getSupabaseStatusSummary,
-  readSupabaseEnvConfig,
   readPublicAppUrl,
   readSupabaseEnvConfig,
   verifySupabaseConnection,
