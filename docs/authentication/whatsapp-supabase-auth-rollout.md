@@ -42,14 +42,16 @@ References:
 - Return a JSON response with a 2xx status only after Meta confirms message acceptance. Return retryable 503/429 responses for transient provider failures, with a non-empty `Retry-After` header as required by Supabase's hook behavior.
 - Keep hook secret and Meta credentials server-side only.
 
-### Browser authentication
+### Browser authentication — implemented behind a feature flag
 
-- Replace the custom `/api/auth/whatsapp/send-otp` + custom OTP verification path with Supabase `signInWithOtp` and `verifyOtp`.
-- Do not pass a Meta-generated custom OTP to Supabase Auth.
-- Use the returned `session` and `user` as the only success condition.
-- Remove the simulated phone account-existence check from the production login decision.
-- Do not route to Dashboard or permit RLS-backed data access without an actual Supabase session.
-- Preserve email/password sign-in and existing team invite behavior.
+Merged in PR #42:
+- `sendSupabasePhoneOtp()` calls Supabase `auth.signInWithOtp({ phone, options: { shouldCreateUser: false } })` for existing-user login.
+- `verifySupabasePhoneOtp()` calls `auth.verifyOtp({ phone, token, type: 'sms' })` and requires a returned session and matching phone.
+- The login page and OTP resend path use Supabase Phone Auth only when `VITE_SUPABASE_WHATSAPP_AUTH_ENABLED=true`.
+- Login success routing checks for a real Supabase user/session; the simulated account-existence shortcut is no longer used for this WhatsApp login path.
+- The feature flag defaults to `false`. Email/password sign-in and team invite behavior are retained.
+
+This does not yet enable or prove the live provider/hook configuration. Phone signup and Truecaller are not converted by this login change.
 
 ### Provider and hook configuration
 
@@ -75,9 +77,11 @@ This is a dashboard operation and is intentionally not automated by a code chang
 ## Current known blockers
 
 - Supabase Phone provider / Send SMS Hook configuration has not yet been verified in the live project dashboard.
+- `SEND_SMS_HOOK_SECRET` must be set in the KivoSell server environment. Never expose it as a `VITE_*` variable.
 - The Meta sender credentials are currently read by the KivoSell server; they must remain server-side and be present in the deployment that hosts the hook endpoint.
-- Existing KivoSell OTP and Truecaller challenge stores are in-memory. They must not be treated as the source of truth after the Supabase Phone Auth path is enabled.
-- Current OTP success routing in `src/App.tsx` can advance based on a six-digit token without a Supabase session. This must be corrected in the implementation PR before production rollout.
+- `VITE_SUPABASE_WHATSAPP_AUTH_ENABLED` must remain `false` until the provider, hook, secret, Meta template, and deployment have been verified end-to-end.
+- The existing custom OTP and Truecaller challenge stores are in-memory. They must not be treated as the source of truth after the Supabase Phone Auth path is enabled.
+- Phone signup and Truecaller are not covered by the new Supabase-backed login path yet.
 
 ## Non-goals
 
