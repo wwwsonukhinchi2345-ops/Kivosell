@@ -1093,11 +1093,11 @@ export function verifyGatewayPaymentSignature(params: {
   const previousStatus = String(row.status);
   const now = nowIso();
 
-  if (previousStatus !== 'Successful') {
+  if (previousStatus !== 'Successful' && previousStatus !== 'Refunded') {
     db.prepare(
       `UPDATE payment_transactions
        SET status = 'Successful', gateway_reference_id = ?, payment_method = ?, paid_at = ?, updated_at = ?
-       WHERE id = ? AND business_id = ?`
+       WHERE id = ? AND business_id = ? AND status NOT IN ('Successful', 'Refunded')`
     ).run(
       params.gatewayPaymentId,
       params.paymentMethod?.trim() || String(row.payment_method),
@@ -1214,11 +1214,16 @@ export function processVerifiedWebhookEvent(params: {
   const now = nowIso();
 
   if (params.event === 'payment.captured' || params.event === 'payment.succeeded') {
-    db.prepare(
+    if (prevStatus === 'Refunded') {
+      return { ok: true, status: prevStatus };
+    }
+
+    if (prevStatus !== 'Successful') {
+      db.prepare(
       `UPDATE payment_transactions
        SET status = 'Successful', gateway_reference_id = COALESCE(NULLIF(?, ''), gateway_reference_id),
            payment_method = COALESCE(NULLIF(?, ''), payment_method), paid_at = ?, updated_at = ?
-       WHERE id = ? AND business_id = ?`
+       WHERE id = ? AND business_id = ? AND status NOT IN ('Successful', 'Refunded')`
     ).run(
       params.gatewayPaymentId ?? '',
       params.paymentMethod ?? '',
@@ -1228,7 +1233,7 @@ export function processVerifiedWebhookEvent(params: {
       businessId
     );
 
-    recordStatusHistory(db, {
+      recordStatusHistory(db, {
       businessId,
       entityType: 'transaction',
       entityId: txId,
@@ -1236,7 +1241,8 @@ export function processVerifiedWebhookEvent(params: {
       newStatus: 'Successful',
       source: 'gateway_webhook',
       note: `Verified webhook event ${params.event}.`,
-    });
+      });
+    }
 
     if (row.payment_link_id) {
       const linkId = String(row.payment_link_id);
