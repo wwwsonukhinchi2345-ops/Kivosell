@@ -18,6 +18,7 @@ import type { ShippingSettings } from '../../services/shippingSettingsService';
 import type { CustomerGroupRecord } from '../../services/customerGroupsService';
 import type { TaxSettings } from '../../services/taxSettingsService';
 import type { CheckoutSettings } from '../../services/checkoutSettingsService';
+import type { PrivacySettings } from '../../services/languagePrivacySettingsService';
 import type {
   CompanyDetailsData,
   SettingsDemoState,
@@ -97,6 +98,16 @@ interface SettingsDetailScreenProps {
   checkoutSettingsError?: string | null;
   onRetryLoadCheckoutSettings?: () => void;
   onSaveCheckoutSettings?: (settings: CheckoutSettings) => Promise<{ ok: boolean; error?: string }>;
+  languageSettingsLoading?: boolean;
+  languageSettingsSaving?: boolean;
+  languageSettingsError?: string | null;
+  onRetryLoadLanguageSettings?: () => void;
+  onSaveLanguageSettings?: (language: string) => Promise<{ ok: boolean; error?: string }>;
+  privacySettingsLoading?: boolean;
+  privacySettingsSaving?: boolean;
+  privacySettingsError?: string | null;
+  onRetryLoadPrivacySettings?: () => void;
+  onSavePrivacySettings?: (settings: PrivacySettings) => Promise<{ ok: boolean; error?: string }>;
   customerGroups?: CustomerGroupRecord[];
   customerGroupsLoading?: boolean;
   customerGroupsSaving?: boolean;
@@ -191,6 +202,16 @@ export function SettingsDetailScreen({
   checkoutSettingsError = null,
   onRetryLoadCheckoutSettings,
   onSaveCheckoutSettings,
+  languageSettingsLoading = false,
+  languageSettingsSaving = false,
+  languageSettingsError = null,
+  onRetryLoadLanguageSettings,
+  onSaveLanguageSettings,
+  privacySettingsLoading = false,
+  privacySettingsSaving = false,
+  privacySettingsError = null,
+  onRetryLoadPrivacySettings,
+  onSavePrivacySettings,
   customerGroups = demoState.customerGroups,
   customerGroupsLoading = false,
   customerGroupsSaving = false,
@@ -1400,6 +1421,8 @@ export function SettingsDetailScreen({
           subtitle: 'Choose your preferred language for KivoSell',
           body: (
             <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5 sm:p-6">
+              {languageSettingsError && <div role="alert" className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">{languageSettingsError} {onRetryLoadLanguageSettings && <button type="button" onClick={onRetryLoadLanguageSettings} className="ml-2 underline">Retry</button>}</div>}
+              {languageSettingsLoading ? <p className="text-sm text-[#94A3B8]">Loading language settings...</p> : <>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {LANGUAGES.map((lang) => {
                   const selected = demoState.language === lang.code;
@@ -1436,11 +1459,8 @@ export function SettingsDetailScreen({
                 })}
               </div>
 
-              <SettingsSaveFooter
-                onSave={() =>
-                  showSaved(`Language updated to ${demoState.language}.`)
-                }
-              />
+              <SettingsSaveFooter disabled={languageSettingsSaving || languageSettingsLoading} onSave={async () => { if (!onSaveLanguageSettings) return; const result = await onSaveLanguageSettings(demoState.language); if (result.ok) showSaved(`Language updated to ${demoState.language}.`); else setLocalToast(result.error || 'Unable to save language settings.'); }} />
+              </>}
             </div>
           ),
         };
@@ -1725,6 +1745,8 @@ export function SettingsDetailScreen({
           subtitle: 'Manage catalogue visibility and customer data controls',
           body: (
             <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5 sm:p-6 space-y-4">
+              {privacySettingsError && <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">{privacySettingsError} {onRetryLoadPrivacySettings && <button type="button" onClick={onRetryLoadPrivacySettings} className="ml-2 underline">Retry</button>}</div>}
+              {privacySettingsLoading ? <p className="text-sm text-[#94A3B8]">Loading privacy settings...</p> : <>
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
                   Storefront Visibility
@@ -1791,9 +1813,8 @@ export function SettingsDetailScreen({
                 </select>
               </div>
 
-              <SettingsSaveFooter
-                onSave={() => showSaved('Privacy settings saved.')}
-              />
+              <SettingsSaveFooter disabled={privacySettingsSaving || privacySettingsLoading} onSave={async () => { if (!onSavePrivacySettings) return; const result = await onSavePrivacySettings({ visibility: demoState.storeVisibility, hideFromSearchEngines: demoState.hideFromSearchEngines, showCustomerPhone: false, showCustomerEmail: false, allowCustomerDataCollection: true, dataRetentionDays: demoState.dataRetentionDays, privacyPolicyUrl: '', termsUrl: '' }); if (result.ok) showSaved('Privacy settings saved.'); else setLocalToast(result.error || 'Unable to save privacy settings.'); }} />
+              </>}
             </div>
           ),
         };
