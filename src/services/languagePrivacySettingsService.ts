@@ -31,24 +31,28 @@ export async function saveOwnLanguageSettings(language:string): Promise<Language
  if(error) return {ok:false,language,error:error.message};
  return fetchOwnLanguageSettings();
 }
-function mapPrivacy(row:any):PrivacySettings {
- const options=row.privacy_options&&typeof row.privacy_options==='object'?row.privacy_options:{};
+function mapPrivacy(row:any, storefrontOptions:any):PrivacySettings {
+ const options=storefrontOptions&&typeof storefrontOptions==='object'?storefrontOptions:{};
  return {visibility:options.visibility==='private'||options.visibility==='link-only'?options.visibility:'public',hideFromSearchEngines:!Boolean(row.public_store_indexable),showCustomerPhone:Boolean(row.show_customer_phone),showCustomerEmail:Boolean(row.show_customer_email),allowCustomerDataCollection:Boolean(row.allow_customer_data_collection),dataRetentionDays:String(options.data_retention_days??365),privacyPolicyUrl:row.privacy_policy_url??'',termsUrl:row.terms_url??''};
 }
 export async function fetchOwnPrivacySettings():Promise<PrivacySettingsResult>{
  const ctx=await ownerContext(); if('error' in ctx) return {ok:false,settings:DEFAULT_PRIVACY,error:ctx.error};
- const {data,error}=await ctx.supabase.from('privacy_settings').select('public_store_indexable,show_customer_phone,show_customer_email,allow_customer_data_collection,privacy_policy_url,terms_url,privacy_options').eq('company_id',ctx.companyId).eq('user_id',ctx.userId).maybeSingle();
+ const {data,error}=await ctx.supabase.from('privacy_settings').select('public_store_indexable,show_customer_phone,show_customer_email,allow_customer_data_collection,privacy_policy_url,terms_url').eq('company_id',ctx.companyId).eq('user_id',ctx.userId).maybeSingle();
  if(error) return {ok:false,settings:DEFAULT_PRIVACY,error:error.message};
- return {ok:true,settings:data?mapPrivacy(data):DEFAULT_PRIVACY};
+ const {data:store,error:storeError}=await ctx.supabase.from('public_storefront_settings').select('storefront_options').eq('company_id',ctx.companyId).eq('user_id',ctx.userId).maybeSingle();
+ if(storeError) return {ok:false,settings:DEFAULT_PRIVACY,error:storeError.message};
+ return {ok:true,settings:data?mapPrivacy(data,store?.storefront_options):DEFAULT_PRIVACY};
 }
 export async function saveOwnPrivacySettings(input:PrivacySettings):Promise<PrivacySettingsResult>{
  const ctx=await ownerContext(); if('error' in ctx) return {ok:false,settings:input,error:ctx.error};
  const days=Number(input.dataRetentionDays); if(!Number.isInteger(days)||days<1||days>3650) return {ok:false,settings:input,error:'Data retention must be between 1 and 3650 days.'};
  for(const [label,value] of [['Privacy Policy URL',input.privacyPolicyUrl],['Terms URL',input.termsUrl]] as const){if(value.trim()){try{const u=new URL(value);if(!['http:','https:'].includes(u.protocol))throw new Error();}catch{return {ok:false,settings:input,error:label+' must be a valid HTTPS or HTTP URL.'};}}}
- const {data:existing,error:readError}=await ctx.supabase.from('privacy_settings').select('privacy_options').eq('company_id',ctx.companyId).eq('user_id',ctx.userId).maybeSingle();
- if(readError) return {ok:false,settings:input,error:readError.message};
- const previous=existing?.privacy_options&&typeof existing.privacy_options==='object'?existing.privacy_options:{};
- const {error}=await ctx.supabase.from('privacy_settings').upsert({company_id:ctx.companyId,user_id:ctx.userId,public_store_indexable:!input.hideFromSearchEngines,show_customer_phone:input.showCustomerPhone,show_customer_email:input.showCustomerEmail,allow_customer_data_collection:input.allowCustomerDataCollection,privacy_policy_url:input.privacyPolicyUrl.trim()||null,terms_url:input.termsUrl.trim()||null,privacy_options:{...previous,visibility:input.visibility,data_retention_days:days},updated_at:new Date().toISOString()},{onConflict:'company_id'});
+ const {error}=await ctx.supabase.from('privacy_settings').upsert({company_id:ctx.companyId,user_id:ctx.userId,public_store_indexable:!input.hideFromSearchEngines,show_customer_phone:input.showCustomerPhone,show_customer_email:input.showCustomerEmail,allow_customer_data_collection:input.allowCustomerDataCollection,privacy_policy_url:input.privacyPolicyUrl.trim()||null,terms_url:input.termsUrl.trim()||null,updated_at:new Date().toISOString()},{onConflict:'company_id'});
  if(error) return {ok:false,settings:input,error:error.message};
+ const {data:store,error:storeError}=await ctx.supabase.from('public_storefront_settings').select('storefront_options').eq('company_id',ctx.companyId).eq('user_id',ctx.userId).maybeSingle();
+ if(storeError) return {ok:false,settings:input,error:storeError.message};
+ const previous=store?.storefront_options&&typeof store.storefront_options==='object'?store.storefront_options:{};
+ const {error:storeSaveError}=await ctx.supabase.from('public_storefront_settings').upsert({company_id:ctx.companyId,user_id:ctx.userId,storefront_options:{...previous,privacy_visibility:input.visibility,data_retention_days:days},updated_at:new Date().toISOString()},{onConflict:'company_id'});
+ if(storeSaveError) return {ok:false,settings:input,error:storeSaveError.message};
  return fetchOwnPrivacySettings();
 }
