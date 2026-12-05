@@ -16,6 +16,13 @@ import {
   fetchOwnResellerChannelSettings,
   saveOwnResellerChannelSettings,
 } from '../services/resellerChannelSettingsService';
+import {
+  createOwnCustomField,
+  fetchOwnCustomFields,
+  saveOwnCustomFieldStatuses,
+  type CustomFieldRecord,
+  type CustomFieldUiType,
+} from '../services/customFieldsService';
 import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
 import type {
   CompanyDetailsData,
@@ -56,6 +63,10 @@ export function SettingsPage({
   const [resellerSettingsError, setResellerSettingsError] = useState<
     string | null
   >(null);
+  const [customFieldsLoading, setCustomFieldsLoading] = useState(false);
+  const [customFieldsSaving, setCustomFieldsSaving] = useState(false);
+  const [customFieldsError, setCustomFieldsError] = useState<string | null>(null);
+  const [customFields, setCustomFields] = useState<CustomFieldRecord[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const loadCatalogueSettings = useCallback(async () => {
@@ -111,6 +122,49 @@ export function SettingsPage({
     }));
   }, []);
 
+  const loadCustomFields = useCallback(async () => {
+    setCustomFieldsLoading(true);
+    setCustomFieldsError(null);
+    const res = await fetchOwnCustomFields();
+    setCustomFieldsLoading(false);
+    if (!res.ok) {
+      setCustomFieldsError(res.error || 'Unable to load custom fields from Supabase.');
+      return;
+    }
+    setCustomFields(res.fields);
+  }, []);
+
+  const handleCreateCustomField = async (payload: {
+    label: string;
+    type: CustomFieldUiType;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    setCustomFieldsSaving(true);
+    setCustomFieldsError(null);
+    const res = await createOwnCustomField(payload);
+    setCustomFieldsSaving(false);
+    if (!res.ok) {
+      const message = res.error || 'Unable to add custom field.';
+      setCustomFieldsError(message);
+      return { ok: false, error: message };
+    }
+    setCustomFields(res.fields);
+    return { ok: true };
+  };
+
+  const handleSaveCustomFields = async (): Promise<{ ok: boolean; error?: string }> => {
+    setCustomFieldsSaving(true);
+    setCustomFieldsError(null);
+    const res = await saveOwnCustomFieldStatuses(customFields);
+    setCustomFieldsSaving(false);
+    if (!res.ok) {
+      const message = res.error || 'Unable to save custom fields.';
+      setCustomFieldsError(message);
+      return { ok: false, error: message };
+    }
+    setCustomFields(res.fields);
+    return { ok: true };
+  };
+
   useEffect(() => {
     void loadCatalogueSettings();
     void loadResellerChannelSettings();
@@ -121,8 +175,10 @@ export function SettingsPage({
       void loadCatalogueSettings();
     } else if (activeOption === 'reseller-channel') {
       void loadResellerChannelSettings();
+    } else if (activeOption === 'custom-fields') {
+      void loadCustomFields();
     }
-  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings]);
+  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields]);
 
   const handleSaveCatalogueSettings = async (payload: {
     showPrices: boolean;
@@ -223,6 +279,14 @@ export function SettingsPage({
         resellerSettingsError={resellerSettingsError}
         onRetryLoadResellerSettings={() => void loadResellerChannelSettings()}
         onSaveResellerSettings={handleSaveResellerSettings}
+        customFields={customFields}
+        customFieldsLoading={customFieldsLoading}
+        customFieldsSaving={customFieldsSaving}
+        customFieldsError={customFieldsError}
+        onRetryLoadCustomFields={() => void loadCustomFields()}
+        onUpdateCustomFields={setCustomFields}
+        onCreateCustomField={handleCreateCustomField}
+        onSaveCustomFields={handleSaveCustomFields}
       />
     );
   }
