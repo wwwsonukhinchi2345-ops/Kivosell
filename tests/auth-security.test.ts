@@ -85,3 +85,12 @@ test('accepts only well-formed Supabase SMS hook phone and OTP payloads', () => 
   assert.equal(parseSupabaseSmsHookPayload({ user: { phone: '+919876543210' }, sms: { otp: '12345' } }), null);
   assert.equal(parseSupabaseSmsHookPayload({ user: { phone: '+919876543210' }, sms: { otp: '12a456' } }), null);
 });
+
+
+test('phone signup and login require a matching Supabase WhatsApp session', async () => {
+  const { hasMatchingPhoneAuthSession } = await import('../src/utils/phoneAuthSession.ts');
+  assert.equal(hasMatchingPhoneAuthSession('whatsapp', '+919876543210', '+919876543210'), true);
+  assert.equal(hasMatchingPhoneAuthSession('whatsapp', null, '+919876543210'), false);
+  assert.equal(hasMatchingPhoneAuthSession('whatsapp', '+919876543211', '+919876543210'), false);
+  assert.equal(hasMatchingPhoneAuthSession('truecaller', '+919876543210', '+919876543210'), false);
+});
