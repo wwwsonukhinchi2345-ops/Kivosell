@@ -677,6 +677,13 @@ export function SettingsPage({
         onRetryLoadCustomerGroups={() => void loadCustomerGroups()}
         onCreateCustomerGroup={handleCreateCustomerGroup}
         onDeleteCustomerGroup={handleDeleteCustomerGroup}
+        reportSummary={reportSummary}
+        reportLoading={reportLoading}
+        reportError={reportError}
+        onLoadReportSummary={loadReportSummary}
+        feedbackSaving={feedbackSaving}
+        feedbackError={feedbackError}
+        onSubmitFeedback={handleSubmitFeedback}
       />
     );
   }
