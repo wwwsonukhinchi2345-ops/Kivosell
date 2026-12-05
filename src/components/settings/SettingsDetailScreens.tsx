@@ -129,6 +129,9 @@ interface SettingsDetailScreenProps {
   feedbackSaving?: boolean;
   feedbackError?: string | null;
   onSubmitFeedback?: (input: { category: string; message: string; rating?: number }) => Promise<{ ok: boolean; error?: string }>;
+  productDemoSaving?: boolean;
+  productDemoError?: string | null;
+  onSubmitProductDemo?: (input: { requestedBy: string; contactEmail: string; contactPhone?: string; preferredDate?: string; preferredChannel: 'video-call' | 'phone' | 'in-person'; message?: string }) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const LANGUAGES = [
@@ -245,6 +248,9 @@ export function SettingsDetailScreen({
   feedbackSaving = false,
   feedbackError = null,
   onSubmitFeedback,
+  productDemoSaving = false,
+  productDemoError = null,
+  onSubmitProductDemo,
 }: SettingsDetailScreenProps) {
   const [localToast, setLocalToast] = useState<string | null>(null);
 
@@ -275,6 +281,12 @@ export function SettingsDetailScreen({
   const [guideSearch, setGuideSearch] = useState('');
   const [reportPeriod, setReportPeriod] = useState('Last 30 Days');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [demoContactName, setDemoContactName] = useState(company.companyName || '');
+  const [demoContactEmail, setDemoContactEmail] = useState('');
+  const [demoContactPhone, setDemoContactPhone] = useState(company.mobileNumber || '');
+  const [demoPreferredDate, setDemoPreferredDate] = useState('');
+  const [demoPreferredChannel, setDemoPreferredChannel] = useState<'video-call' | 'phone' | 'in-person'>('video-call');
+  const [demoRequestMessage, setDemoRequestMessage] = useState('');
 
   const showSaved = (msg: string) => {
     setLocalToast(msg);
@@ -535,22 +547,20 @@ export function SettingsDetailScreen({
                 </div>
               ))}
 
-              <SettingsToggleRow
-                label="Request 1-on-1 Onboarding Demo"
-                description="Schedule a personal KivoSell walkthrough session"
-                checked={demoState.guidedDemoRequested}
-                onChange={(val) =>
-                  onUpdateDemoState((prev) => ({
-                    ...prev,
-                    guidedDemoRequested: val,
-                  }))
-                }
-              />
-
-              <SettingsSaveFooter
-                label="Save Demo Preferences"
-                onSave={() => showSaved('Product demo preferences saved.')}
-              />
+              {productDemoError && <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">{productDemoError}</div>}
+              <div className="space-y-3 border-t border-[#162747] pt-4">
+                <h3 className="text-sm font-bold text-white">Request a personal demo</h3>
+                <input value={demoContactName} onChange={(e) => setDemoContactName(e.target.value)} placeholder="Your name" maxLength={100} className="h-11 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm text-white" />
+                <input type="email" value={demoContactEmail} onChange={(e) => setDemoContactEmail(e.target.value)} placeholder="Contact email" maxLength={254} className="h-11 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm text-white" />
+                <input type="tel" value={demoContactPhone} onChange={(e) => setDemoContactPhone(e.target.value)} placeholder="Contact phone (optional)" maxLength={30} className="h-11 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm text-white" />
+                <label className="block text-xs font-semibold text-[#94A3B8]">Preferred date (optional)</label>
+                <input type="datetime-local" value={demoPreferredDate} onChange={(e) => setDemoPreferredDate(e.target.value)} min={new Date().toISOString().slice(0,16)} className="h-11 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm text-white" />
+                <select value={demoPreferredChannel} onChange={(e) => setDemoPreferredChannel(e.target.value as typeof demoPreferredChannel)} className="h-11 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm text-white">
+                  <option value="video-call">Video call</option><option value="phone">Phone call</option><option value="in-person">In person</option>
+                </select>
+                <textarea value={demoRequestMessage} onChange={(e) => setDemoRequestMessage(e.target.value)} placeholder="What would you like us to cover? (optional)" rows={3} maxLength={1000} className="w-full rounded-xl border border-[#1E355E] bg-[#071021] p-3.5 text-sm text-white" />
+                <button type="button" disabled={productDemoSaving || !onSubmitProductDemo} onClick={async () => { if (!onSubmitProductDemo || productDemoSaving) return; const result = await onSubmitProductDemo({ requestedBy: demoContactName, contactEmail: demoContactEmail, contactPhone: demoContactPhone, preferredDate: demoPreferredDate ? new Date(demoPreferredDate).toISOString() : undefined, preferredChannel: demoPreferredChannel, message: demoRequestMessage }); if (result.ok) { setDemoRequestMessage(''); showSaved('Demo request submitted. Our team can follow up using your contact details.'); } else setLocalToast(result.error || 'Unable to submit demo request.'); }} className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-5 text-sm font-bold text-white disabled:opacity-50">{productDemoSaving ? 'Submitting...' : 'Submit Demo Request'}</button>
+              </div>
             </div>
           ),
         };
