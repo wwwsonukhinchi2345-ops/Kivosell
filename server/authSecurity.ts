@@ -86,3 +86,23 @@ export function verifyStandardWebhook(
   }
   return false;
 }
+
+
+export interface SupabaseSmsHookPayload {
+  phone: string;
+  otp: string;
+}
+
+export function parseSupabaseSmsHookPayload(payload: unknown): SupabaseSmsHookPayload | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const body = payload as {
+    user?: { phone?: unknown };
+    sms?: { otp?: unknown };
+  };
+  const phone = body.user?.phone;
+  const otp = body.sms?.otp;
+  if (!isValidE164Phone(phone) || typeof otp !== 'string' || !/^\d{6}$/.test(otp)) {
+    return null;
+  }
+  return { phone: phone.trim(), otp };
+}
