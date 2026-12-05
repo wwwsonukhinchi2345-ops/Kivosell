@@ -34,6 +34,7 @@ import { fetchOwnFacebookPixelSettings, saveOwnFacebookPixelSettings, type Faceb
 import { fetchOwnPaymentGatewayPreferences, saveOwnPaymentGatewayPreferences, type PaymentGatewayPreferences } from '../services/paymentGatewaySettingsService';
 import { fetchOwnCustomerGroups, createOwnCustomerGroup, deleteOwnCustomerGroup, type CustomerGroupRecord } from '../services/customerGroupsService';
 import { fetchOwnTaxSettings, saveOwnTaxSettings, type TaxSettings } from '../services/taxSettingsService';
+import { fetchOwnLanguageSettings, saveOwnLanguageSettings, fetchOwnPrivacySettings, saveOwnPrivacySettings, type PrivacySettings } from '../services/languagePrivacySettingsService';
 import { fetchOwnCheckoutSettings, saveOwnCheckoutSettings, type CheckoutSettings } from '../services/checkoutSettingsService';
 import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
 import type {
@@ -100,6 +101,12 @@ export function SettingsPage({
   const [taxSettingsLoading, setTaxSettingsLoading] = useState(false);
   const [taxSettingsSaving, setTaxSettingsSaving] = useState(false);
   const [taxSettingsError, setTaxSettingsError] = useState<string | null>(null);
+  const [languageSettingsLoading,setLanguageSettingsLoading]=useState(false);
+  const [languageSettingsSaving,setLanguageSettingsSaving]=useState(false);
+  const [languageSettingsError,setLanguageSettingsError]=useState<string|null>(null);
+  const [privacySettingsLoading,setPrivacySettingsLoading]=useState(false);
+  const [privacySettingsSaving,setPrivacySettingsSaving]=useState(false);
+  const [privacySettingsError,setPrivacySettingsError]=useState<string|null>(null);
   const [checkoutSettingsLoading, setCheckoutSettingsLoading] = useState(false);
   const [checkoutSettingsSaving, setCheckoutSettingsSaving] = useState(false);
   const [checkoutSettingsError, setCheckoutSettingsError] = useState<string | null>(null);
@@ -256,6 +263,33 @@ export function SettingsPage({
       upiId: res.settings.upiId,
     }));
     return { ok: true };
+  };
+
+  const loadLanguageSettings = useCallback(async () => {
+    setLanguageSettingsLoading(true); setLanguageSettingsError(null);
+    const res=await fetchOwnLanguageSettings(); setLanguageSettingsLoading(false);
+    if(!res.ok){setLanguageSettingsError(res.error||'Unable to load language settings.');return;}
+    setDemoState(prev=>({...prev,language:res.language}));
+  },[]);
+  const handleSaveLanguageSettings = async (language:string):Promise<{ok:boolean;error?:string}> => {
+    setLanguageSettingsSaving(true);setLanguageSettingsError(null);
+    const res=await saveOwnLanguageSettings(language);setLanguageSettingsSaving(false);
+    if(!res.ok){const message=res.error||'Unable to save language settings.';setLanguageSettingsError(message);return {ok:false,error:message};}
+    setDemoState(prev=>({...prev,language:res.language}));return {ok:true};
+  };
+  const loadPrivacySettings = useCallback(async () => {
+    setPrivacySettingsLoading(true);setPrivacySettingsError(null);
+    const res=await fetchOwnPrivacySettings();setPrivacySettingsLoading(false);
+    if(!res.ok){setPrivacySettingsError(res.error||'Unable to load privacy settings.');return;}
+    setDemoState(prev=>({...prev,storeVisibility:res.settings.visibility,hideFromSearchEngines:res.settings.hideFromSearchEngines,dataRetentionDays:res.settings.dataRetentionDays}));
+  },[]);
+  const handleSavePrivacySettings = async (settings:Partial<PrivacySettings>):Promise<{ok:boolean;error?:string}> => {
+    setPrivacySettingsSaving(true);setPrivacySettingsError(null);
+    const current=await fetchOwnPrivacySettings();
+    if(!current.ok){setPrivacySettingsSaving(false);const message=current.error||'Unable to load existing privacy preferences.';setPrivacySettingsError(message);return {ok:false,error:message};}
+    const res=await saveOwnPrivacySettings({...current.settings,...settings});setPrivacySettingsSaving(false);
+    if(!res.ok){const message=res.error||'Unable to save privacy settings.';setPrivacySettingsError(message);return {ok:false,error:message};}
+    setDemoState(prev=>({...prev,storeVisibility:res.settings.visibility,hideFromSearchEngines:res.settings.hideFromSearchEngines,dataRetentionDays:res.settings.dataRetentionDays}));return {ok:true};
   };
 
   const loadCheckoutSettings = useCallback(async () => {
@@ -434,8 +468,12 @@ export function SettingsPage({
       void loadTaxSettings();
     } else if (activeOption === 'checkout-settings') {
       void loadCheckoutSettings();
+    } else if (activeOption === 'language-settings') {
+      void loadLanguageSettings();
+    } else if (activeOption === 'privacy-settings') {
+      void loadPrivacySettings();
     }
-  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences, loadCustomerGroups, loadTaxSettings, loadCheckoutSettings]);
+  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings, loadFacebookPixelSettings, loadPaymentGatewayPreferences, loadCustomerGroups, loadTaxSettings, loadCheckoutSettings, loadLanguageSettings, loadPrivacySettings]);
 
   const handleSaveCatalogueSettings = async (payload: {
     showPrices: boolean;
@@ -577,6 +615,16 @@ export function SettingsPage({
         checkoutSettingsError={checkoutSettingsError}
         onRetryLoadCheckoutSettings={() => void loadCheckoutSettings()}
         onSaveCheckoutSettings={handleSaveCheckoutSettings}
+        languageSettingsLoading={languageSettingsLoading}
+        languageSettingsSaving={languageSettingsSaving}
+        languageSettingsError={languageSettingsError}
+        onRetryLoadLanguageSettings={() => void loadLanguageSettings()}
+        onSaveLanguageSettings={handleSaveLanguageSettings}
+        privacySettingsLoading={privacySettingsLoading}
+        privacySettingsSaving={privacySettingsSaving}
+        privacySettingsError={privacySettingsError}
+        onRetryLoadPrivacySettings={() => void loadPrivacySettings()}
+        onSavePrivacySettings={handleSavePrivacySettings}
         customerGroups={customerGroups}
         customerGroupsLoading={customerGroupsLoading}
         customerGroupsSaving={customerGroupsSaving}
