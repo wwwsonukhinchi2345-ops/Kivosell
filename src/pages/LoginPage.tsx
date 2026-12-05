@@ -1,6 +1,6 @@
 import type { User } from '@supabase/supabase-js';
 import { ArrowLeft, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { KivoSellLogo } from '../components/brand/KivoSellLogo';
 import { PhoneNumberInput } from '../components/ui/PhoneNumberInput';
 import { PrimaryButton } from '../components/ui/PrimaryButton';
@@ -73,23 +73,11 @@ export function LoginPage({
   const [showResendConfirmation, setShowResendConfirmation] = useState(false);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [isWhatsAppLoading, setIsWhatsAppLoading] = useState(false);
-  const [isTruecallerLoading, setIsTruecallerLoading] = useState(false);
   const [isEmailLoading, setIsEmailLoading] = useState(false);
   const [isResetLoading, setIsResetLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
-  const truecallerTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (truecallerTimerRef.current !== null) {
-        window.clearTimeout(truecallerTimerRef.current);
-      }
-    };
-  }, []);
-
   const isBusy =
     isWhatsAppLoading ||
-    isTruecallerLoading ||
     isEmailLoading ||
     isResetLoading ||
     isResending;
@@ -152,34 +140,10 @@ export function LoginPage({
 
   const handleTruecallerClick = () => {
     if (isBusy) return;
-    setAuthError('');
-    setIsTruecallerLoading(true);
-
-    const typedDigits = sanitizeDigits(values.phoneNumber);
-    const hasTypedValidPhone = !validatePhoneNumber(
-      values.dialCode,
-      values.phoneNumber
+    setAuthNotice('');
+    setAuthError(
+      'Truecaller sign-in is temporarily unavailable while secure account linking is being completed. Please use WhatsApp or email sign-in.'
     );
-    const fallbackNumber = '9876543210';
-    const resolvedDialCode = hasTypedValidPhone
-      ? values.dialCode
-      : DEFAULT_DIAL_CODE;
-    const resolvedNumber = hasTypedValidPhone ? typedDigits : fallbackNumber;
-
-    truecallerTimerRef.current = window.setTimeout(() => {
-      setIsTruecallerLoading(false);
-      onSubmitToOtp(
-        {
-          ...buildPhoneAuthPayload(resolvedDialCode, resolvedNumber),
-          deliveryMode: 'simulated',
-          provider: 'truecaller',
-        },
-        {
-          dialCode: resolvedDialCode,
-          phoneNumber: resolvedNumber,
-        }
-      );
-    }, 550);
   };
 
   const handleEmailSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -429,7 +393,7 @@ export function LoginPage({
 
                 <TruecallerButton
                   onClick={handleTruecallerClick}
-                  isLoading={isTruecallerLoading}
+                  isLoading={false}
                   disabled={isBusy}
                 />
               </div>
