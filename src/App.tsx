@@ -841,11 +841,12 @@ export default function App() {
     );
   }
 
+  const isSupabaseAuthenticated = Boolean(supabaseUser);
   const hasValidOtpToken = /^\d{6}$/.test(verifiedAuth?.token ?? '');
   const isSignupVerified =
     verifiedAuth?.mode === 'signup' && hasValidOtpToken;
-  const isLoginVerified = verifiedAuth?.mode === 'login' && hasValidOtpToken && isSupabaseAuthenticated;
-  const isSupabaseAuthenticated = Boolean(supabaseUser);
+  const isLoginVerified =
+    verifiedAuth?.mode === 'login' && hasValidOtpToken && isSupabaseAuthenticated;
   const isSignupSessionActive =
     isSignupVerified || (isSupabaseAuthenticated && sessionOrigin === 'signup');
 
