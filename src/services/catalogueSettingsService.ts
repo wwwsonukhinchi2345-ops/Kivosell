@@ -534,7 +534,7 @@ async function fetchSupabaseCatalogueByIdPublic(
 
   const catRes = await supabase
     .from(CATALOGUES_TABLE)
-    .select('id, user_id, company_id, title, created_at, updated_at')
+    .select('id, user_id, company_id, title, created_at, updated_at, is_published')
     .eq('id', trimmed)
     .maybeSingle();
 
@@ -617,8 +617,8 @@ async function fetchSupabaseCatalogueByIdPublic(
     productCount: linkedProducts.length,
     visitorCount: 0,
     enquiryCount: 0,
-    visibility: catalogueSettings.defaultVisibility,
-    isPublishedToHomepage: catalogueSettings.defaultVisibility === 'published',
+    visibility: catRow.is_published === true ? 'published' : 'draft',
+    isPublishedToHomepage: catRow.is_published === true,
     products: linkedProducts,
   };
 

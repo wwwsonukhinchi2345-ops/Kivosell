@@ -69,6 +69,7 @@ export interface SupabaseCatalogueRow {
   title: string;
   created_at?: string | null;
   updated_at?: string | null;
+  is_published?: boolean | null;
 }
 
 export interface SupabaseProductRow {
@@ -587,8 +588,8 @@ function mapDbCatalogueToCatalogueItem(
     productCount: linkedProducts.length,
     visitorCount: 0,
     enquiryCount: 0,
-    visibility: 'published',
-    isPublishedToHomepage: true,
+    visibility: row.is_published === true ? 'published' : 'draft',
+    isPublishedToHomepage: row.is_published === true,
     labelIds: uiLabelsMap[idStr] ?? [],
     products: linkedProducts,
   };
@@ -926,6 +927,32 @@ export async function createMerchantCatalogue(params: {
       loadUiCatalogueLabelsMap()
     ),
   };
+}
+
+export async function setMerchantCataloguePublished(
+  catalogueId: string,
+  publish: boolean
+): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await resolveAuthenticatedMerchant(false);
+  if (!ctx.ok) return { ok: false, error: ctx.error };
+
+  const { supabase, user } = ctx;
+  const { data, error } = await supabase
+    .from(CATALOGUES_TABLE)
+    .update({ is_published: publish, updated_at: new Date().toISOString() })
+    .eq('id', catalogueId)
+    .eq('user_id', user.id)
+    .select('id, is_published')
+    .maybeSingle();
+
+  if (error || !data) {
+    return {
+      ok: false,
+      error: error?.message || 'Catalogue not found or you do not have permission to publish it.',
+    };
+  }
+
+  return { ok: true };
 }
 
 export async function updateMerchantCatalogueTitle(

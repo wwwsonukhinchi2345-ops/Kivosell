@@ -84,6 +84,7 @@ import {
   fetchMerchantCatalogues,
   saveUiCatalogueLabelsForId,
   syncProductCatalogueLinks,
+  setMerchantCataloguePublished,
   updateMerchantCatalogueTitle,
 } from '../services/supabaseCataloguesService';
 import {
@@ -733,7 +734,20 @@ export function MerchantPortalPage({
     );
   };
 
-  const handleBulkPublish = (catalogueIds: string[], publish: boolean) => {
+  const handleBulkPublish = async (catalogueIds: string[], publish: boolean) => {
+    const supabaseCatalogueIds = catalogueIds.filter((id) =>
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+    );
+    if (supabaseCatalogueIds.length > 0) {
+      const results = await Promise.all(
+        supabaseCatalogueIds.map((id) => setMerchantCataloguePublished(id, publish))
+      );
+      const failed = results.find((result) => !result.ok);
+      if (failed) {
+        setToastMessage(failed.error || 'Unable to update catalogue publication status.');
+        return;
+      }
+    }
     const idSet = new Set(catalogueIds);
     const today = formatCatalogueDate();
     setCatalogues((prev) =>
