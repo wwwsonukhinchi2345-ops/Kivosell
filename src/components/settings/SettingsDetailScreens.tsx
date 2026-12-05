@@ -175,6 +175,11 @@ export function SettingsDetailScreen({
   paymentGatewayError = null,
   onRetryLoadPaymentGateway,
   onSavePaymentGateway,
+  taxSettingsLoading = false,
+  taxSettingsSaving = false,
+  taxSettingsError = null,
+  onRetryLoadTaxSettings,
+  onSaveTaxSettings,
   customerGroups = demoState.customerGroups,
   customerGroupsLoading = false,
   customerGroupsSaving = false,
@@ -1075,7 +1080,7 @@ export function SettingsDetailScreen({
                 </div>
               </div>
 
-              <SettingsSaveFooter saving={taxSettingsSaving} onSave={async () => { if (!onSaveTaxSettings) return; const result = await onSaveTaxSettings({ enabled: demoState.taxEnabled, taxName: 'GST', gstNumber: demoState.gstNumber, defaultRate: demoState.defaultTaxRate, pricesIncludeTax: demoState.pricesIncludeTax }); if (result.ok) showSaved('Tax settings saved.'); else setLocalToast(result.error || 'Unable to save tax settings.'); }} />
+              <SettingsSaveFooter disabled={taxSettingsSaving || taxSettingsLoading} onSave={async () => { if (!onSaveTaxSettings) return; const result = await onSaveTaxSettings({ enabled: demoState.taxEnabled, taxName: 'GST', gstNumber: demoState.gstNumber, defaultRate: demoState.defaultTaxRate, pricesIncludeTax: demoState.pricesIncludeTax }); if (result.ok) showSaved('Tax settings saved.'); else setLocalToast(result.error || 'Unable to save tax settings.'); }} />
               </>}
             </div>
           ),
