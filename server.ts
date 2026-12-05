@@ -109,7 +109,7 @@ async function sendMetaWhatsAppOtp(
 
   const configuredApiVersion = process.env.WHATSAPP_GRAPH_API_VERSION?.trim() || 'v21.0';
   // Keep the version configurable for a tested Meta Graph API upgrade/rollback.
-  const apiVersion = /^v\\d{1,3}\\.0$/.test(configuredApiVersion)
+  const apiVersion = /^v\d{1,3}\.0$/.test(configuredApiVersion)
     ? configuredApiVersion
     : 'v21.0';
   const endpoint = `https://graph.facebook.com/${apiVersion}/${encodeURIComponent(
