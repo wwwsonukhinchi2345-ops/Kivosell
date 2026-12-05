@@ -13,7 +13,7 @@ import {
 } from '../components/brand/AuthProviderLogos';
 import { KivoSellLogo } from '../components/brand/KivoSellLogo';
 import { PrimaryButton } from '../components/ui/PrimaryButton';
-import { isSupabaseWhatsAppAuthEnabled, sendSupabasePhoneOtp, sendWhatsAppOtp, verifySupabasePhoneOtp, verifyWhatsAppOtp } from '../services/authClient';
+import { isSupabaseWhatsAppAuthEnabled, sendSupabasePhoneOtp, sendSupabasePhoneSignupOtp, sendWhatsAppOtp, verifySupabasePhoneOtp, verifyWhatsAppOtp } from '../services/authClient';
 import type {
   AuthProvider,
   AuthSubmissionPayload,
@@ -105,9 +105,11 @@ export function OtpVerificationPage({
       return;
     }
 
-    const useSupabasePhoneAuth = deliveryMode === 'supabase_auth' || (mode === 'login' && isSupabaseWhatsAppAuthEnabled());
+    const useSupabasePhoneAuth = deliveryMode === 'supabase_auth' || ((mode === 'login' || mode === 'signup') && isSupabaseWhatsAppAuthEnabled());
     const result = useSupabasePhoneAuth
-      ? await sendSupabasePhoneOtp(authPayload.e164Phone)
+      ? mode === 'signup'
+        ? await sendSupabasePhoneSignupOtp(authPayload.e164Phone)
+        : await sendSupabasePhoneOtp(authPayload.e164Phone)
       : await sendWhatsAppOtp(authPayload.e164Phone, mode);
     setIsResending(false);
 
