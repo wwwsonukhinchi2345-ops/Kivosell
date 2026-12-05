@@ -16,7 +16,6 @@ import {
   signInWithEmail,
   signUpWithEmailCompany,
 } from '../../services/companiesService';
-import type { AuthProvider } from '../../types/auth';
 import { getTeamInviteContext } from '../../utils/teamInviteContext';
 import { TruecallerLogo, WhatsAppLogo } from '../brand/AuthProviderLogos';
 import { PrimaryButton } from '../ui/PrimaryButton';
