@@ -210,7 +210,7 @@ export function isSupabaseWhatsAppAuthEnabled(): boolean {
 
 export async function sendSupabasePhoneOtp(
   e164Phone: string
-): Promise<{ ok: boolean; message?: string }> {
+): Promise<SendWhatsAppOtpResult> {
   const supabase = await getSupabaseClient();
   if (!supabase) return { ok: false, message: 'Supabase authentication is not configured.' };
 
@@ -219,13 +219,13 @@ export async function sendSupabasePhoneOtp(
     options: { shouldCreateUser: false },
   });
   if (error) return { ok: false, message: error.message || 'Unable to send verification code.' };
-  return { ok: true };
+  return { ok: true, deliveryMode: 'supabase_auth' };
 }
 
 export async function verifySupabasePhoneOtp(
   e164Phone: string,
   token: string
-): Promise<{ ok: boolean; message?: string }> {
+): Promise<VerifyWhatsAppOtpResult> {
   const supabase = await getSupabaseClient();
   if (!supabase) return { ok: false, message: 'Supabase authentication is not configured.' };
 
@@ -238,5 +238,5 @@ export async function verifySupabasePhoneOtp(
   if (!data.session || !data.user || data.user.phone !== e164Phone) {
     return { ok: false, message: 'Verification did not create a valid phone login session.' };
   }
-  return { ok: true };
+  return { ok: true, verified: true, deliveryMode: 'supabase_auth' };
 }
