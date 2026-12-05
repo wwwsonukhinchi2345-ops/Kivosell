@@ -29,6 +29,7 @@ import {
   saveOwnCouponStatuses,
   type CouponRecord,
 } from '../services/couponsService';
+import { fetchOwnShippingSettings, saveOwnShippingSettings, type ShippingSettings } from '../services/shippingSettingsService';
 import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
 import type {
   CompanyDetailsData,
@@ -77,6 +78,9 @@ export function SettingsPage({
   const [couponsSaving, setCouponsSaving] = useState(false);
   const [couponsError, setCouponsError] = useState<string | null>(null);
   const [coupons, setCoupons] = useState<CouponRecord[]>([]);
+  const [shippingLoading, setShippingLoading] = useState(false);
+  const [shippingSaving, setShippingSaving] = useState(false);
+  const [shippingError, setShippingError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const loadCatalogueSettings = useCallback(async () => {
@@ -143,6 +147,25 @@ export function SettingsPage({
     }
     setCustomFields(res.fields);
   }, []);
+
+  const loadShippingSettings = useCallback(async () => {
+    setShippingLoading(true);
+    setShippingError(null);
+    const res = await fetchOwnShippingSettings();
+    setShippingLoading(false);
+    if (!res.ok) { setShippingError(res.error || 'Unable to load shipping settings.'); return; }
+    setDemoState((prev) => ({ ...prev, shippingMode: res.settings.mode, flatShippingFee: res.settings.flatFee, freeShippingThreshold: res.settings.freeThreshold }));
+  }, []);
+
+  const handleSaveShippingSettings = async (settings: ShippingSettings): Promise<{ ok: boolean; error?: string }> => {
+    setShippingSaving(true);
+    setShippingError(null);
+    const res = await saveOwnShippingSettings(settings);
+    setShippingSaving(false);
+    if (!res.ok) { const message = res.error || 'Unable to save shipping settings.'; setShippingError(message); return { ok: false, error: message }; }
+    setDemoState((prev) => ({ ...prev, shippingMode: res.settings.mode, flatShippingFee: res.settings.flatFee, freeShippingThreshold: res.settings.freeThreshold }));
+    return { ok: true };
+  };
 
   const loadCoupons = useCallback(async () => {
     setCouponsLoading(true);
@@ -233,8 +256,10 @@ export function SettingsPage({
       void loadCustomFields();
     } else if (activeOption === 'coupons') {
       void loadCoupons();
+    } else if (activeOption === 'shipping-cost') {
+      void loadShippingSettings();
     }
-  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons]);
+  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings, loadCustomFields, loadCoupons, loadShippingSettings]);
 
   const handleSaveCatalogueSettings = async (payload: {
     showPrices: boolean;
@@ -351,6 +376,11 @@ export function SettingsPage({
         onUpdateCoupons={setCoupons}
         onCreateCoupon={handleCreateCoupon}
         onSaveCoupons={handleSaveCoupons}
+        shippingLoading={shippingLoading}
+        shippingSaving={shippingSaving}
+        shippingError={shippingError}
+        onRetryLoadShipping={() => void loadShippingSettings()}
+        onSaveShipping={(settings) => handleSaveShippingSettings(settings)}
       />
     );
   }
