@@ -1,5 +1,5 @@
-import type {
-  OtpFlowMode,
+import { getSupabaseClient } from '../lib/supabase';
+import type { OtpFlowMode,
   TruecallerProfile,
   WhatsAppDeliveryMode,
 } from '../types/auth';
@@ -197,4 +197,46 @@ export async function authenticateWithTruecaller(
       errorMessage: 'Unable to initiate Truecaller authentication.',
     };
   }
+}
+
+
+/**
+ * Phone OTP login backed by Supabase Auth. Enable only after the Send SMS Hook
+ * and Phone provider are configured in the Supabase project.
+ */
+export function isSupabaseWhatsAppAuthEnabled(): boolean {
+  return import.meta.env?.VITE_SUPABASE_WHATSAPP_AUTH_ENABLED === 'true';
+}
+
+export async function sendSupabasePhoneOtp(
+  e164Phone: string
+): Promise<SendWhatsAppOtpResult> {
+  const supabase = await getSupabaseClient();
+  if (!supabase) return { ok: false, message: 'Supabase authentication is not configured.' };
+
+  const { error } = await supabase.auth.signInWithOtp({
+    phone: e164Phone,
+    options: { shouldCreateUser: false },
+  });
+  if (error) return { ok: false, message: error.message || 'Unable to send verification code.' };
+  return { ok: true, deliveryMode: 'supabase_auth' };
+}
+
+export async function verifySupabasePhoneOtp(
+  e164Phone: string,
+  token: string
+): Promise<VerifyWhatsAppOtpResult> {
+  const supabase = await getSupabaseClient();
+  if (!supabase) return { ok: false, message: 'Supabase authentication is not configured.' };
+
+  const { data, error } = await supabase.auth.verifyOtp({
+    phone: e164Phone,
+    token,
+    type: 'sms',
+  });
+  if (error) return { ok: false, message: error.message || 'Unable to verify code.' };
+  if (!data.session || !data.user || data.user.phone !== e164Phone) {
+    return { ok: false, message: 'Verification did not create a valid phone login session.' };
+  }
+  return { ok: true, verified: true, deliveryMode: 'supabase_auth' };
 }

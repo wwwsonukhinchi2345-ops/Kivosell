@@ -23,7 +23,6 @@ import { PublicCataloguePage } from './pages/PublicCataloguePage';
 import { PublicPaymentCheckoutPage } from './pages/PublicPaymentCheckoutPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { SignupPage } from './pages/SignupPage';
-import { checkAccountExists } from './services/authClient';
 import {
   ensureCompanyForUser,
   fetchOwnCompany,
@@ -625,9 +624,24 @@ export default function App() {
     setActiveScreen('otp');
   };
 
-  const handleOtpVerified = (verificationPayload: OtpVerificationPayload) => {
+  const handleOtpVerified = async (verificationPayload: OtpVerificationPayload) => {
     if (!/^\d{6}$/.test(verificationPayload.token ?? '')) {
       return;
+    }
+
+    if (verificationPayload.mode === 'login' && verificationPayload.provider === 'whatsapp') {
+      const supabase = await getSupabaseClient();
+      const { data, error } = supabase
+        ? await supabase.auth.getSession()
+        : { data: { session: null }, error: new Error('Supabase is not configured.') };
+      const sessionUser = data.session?.user ?? null;
+      if (error || !sessionUser || sessionUser.phone !== verificationPayload.e164Phone) {
+        setVerifiedAuth(null);
+        setSupabaseUser(null);
+        setActiveScreen('login');
+        return;
+      }
+      setSupabaseUser(sessionUser);
     }
 
     setVerifiedAuth(verificationPayload);
@@ -640,18 +654,7 @@ export default function App() {
     }
 
     if (verificationPayload.mode === 'login') {
-      const accountStatus = checkAccountExists(
-        verificationPayload.e164Phone,
-        'login'
-      );
-
       setSessionOrigin('login');
-      // Existing registered users go through OTP Success directly to Dashboard, never Business Onboarding
-      if (accountStatus.exists) {
-        setActiveScreen('auth-success');
-        return;
-      }
-
       setActiveScreen('auth-success');
       return;
     }
@@ -830,7 +833,7 @@ export default function App() {
           setActiveScreen('onboarding');
         }}
         onGoToDashboard={() => {
-          if (verifiedAuth.mode !== 'login') return;
+          if (verifiedAuth.mode !== 'login' || !supabaseUser) return;
           setSessionOrigin('login');
           setActiveScreen('dashboard');
         }}
@@ -838,11 +841,12 @@ export default function App() {
     );
   }
 
+  const isSupabaseAuthenticated = Boolean(supabaseUser);
   const hasValidOtpToken = /^\d{6}$/.test(verifiedAuth?.token ?? '');
   const isSignupVerified =
     verifiedAuth?.mode === 'signup' && hasValidOtpToken;
-  const isLoginVerified = verifiedAuth?.mode === 'login' && hasValidOtpToken;
-  const isSupabaseAuthenticated = Boolean(supabaseUser);
+  const isLoginVerified =
+    verifiedAuth?.mode === 'login' && hasValidOtpToken && isSupabaseAuthenticated;
   const isSignupSessionActive =
     isSignupVerified || (isSupabaseAuthenticated && sessionOrigin === 'signup');
 

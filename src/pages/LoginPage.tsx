@@ -8,7 +8,7 @@ import { RoundedInput } from '../components/ui/RoundedInput';
 import { TruecallerButton } from '../components/ui/TruecallerButton';
 import { WhatsAppButton } from '../components/ui/WhatsAppButton';
 import { DEFAULT_DIAL_CODE } from '../constants/countryCodes';
-import { sendWhatsAppOtp } from '../services/authClient';
+import { isSupabaseWhatsAppAuthEnabled, sendSupabasePhoneOtp, sendWhatsAppOtp } from '../services/authClient';
 import {
   requestPasswordResetEmail,
   resendSignupConfirmationEmail,
@@ -126,7 +126,10 @@ export function LoginPage({
       values.phoneNumber
     );
     setIsWhatsAppLoading(true);
-    const result = await sendWhatsAppOtp(basePayload.e164Phone, 'login');
+    const useSupabasePhoneAuth = isSupabaseWhatsAppAuthEnabled();
+    const result = useSupabasePhoneAuth
+      ? await sendSupabasePhoneOtp(basePayload.e164Phone)
+      : await sendWhatsAppOtp(basePayload.e164Phone, 'login');
     setIsWhatsAppLoading(false);
 
     if (!result.ok) {
@@ -139,7 +142,7 @@ export function LoginPage({
     onSubmitToOtp(
       {
         ...basePayload,
-        deliveryMode: result.deliveryMode,
+        deliveryMode: useSupabasePhoneAuth ? 'supabase_auth' : result.deliveryMode,
         statusMessage: result.message,
         provider: 'whatsapp',
       },
