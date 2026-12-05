@@ -21,6 +21,7 @@ import type { CheckoutSettings } from '../../services/checkoutSettingsService';
 import type { PrivacySettings } from '../../services/languagePrivacySettingsService';
 import type { InventorySettings } from '../../services/inventorySettingsService';
 import type { ReportPeriod, ReportSummary } from '../../services/reportsFeedbackService';
+import type { ReferralSummary } from '../../services/referralSettingsService';
 import type {
   CompanyDetailsData,
   SettingsDemoState,
@@ -129,6 +130,13 @@ interface SettingsDetailScreenProps {
   feedbackSaving?: boolean;
   feedbackError?: string | null;
   onSubmitFeedback?: (input: { category: string; message: string; rating?: number }) => Promise<{ ok: boolean; error?: string }>;
+  referralSummary?: ReferralSummary;
+  referralLoading?: boolean;
+  referralSaving?: boolean;
+  referralError?: string | null;
+  onRetryLoadReferral?: () => void;
+  onSaveReferral?: (input: { enabled: boolean; rewardType: string; rewardValue: number; terms: string }) => Promise<{ ok: boolean; error?: string }>;
+  onCreateReferralInvite?: (email: string) => Promise<{ ok: boolean; error?: string }>;
   productDemoSaving?: boolean;
   productDemoError?: string | null;
   onSubmitProductDemo?: (input: { requestedBy: string; contactEmail: string; contactPhone?: string; preferredDate?: string; preferredChannel: 'video-call' | 'phone' | 'in-person'; message?: string }) => Promise<{ ok: boolean; error?: string }>;
@@ -251,6 +259,13 @@ export function SettingsDetailScreen({
   productDemoSaving = false,
   productDemoError = null,
   onSubmitProductDemo,
+  referralSummary = { code: '', enabled: false, rewardType: 'store_credit', rewardValue: 0, terms: '', invitedCount: 0, rewardedCount: 0 },
+  referralLoading = false,
+  referralSaving = false,
+  referralError = null,
+  onRetryLoadReferral,
+  onSaveReferral,
+  onCreateReferralInvite,
 }: SettingsDetailScreenProps) {
   const [localToast, setLocalToast] = useState<string | null>(null);
 
@@ -287,6 +302,9 @@ export function SettingsDetailScreen({
   const [demoPreferredDate, setDemoPreferredDate] = useState('');
   const [demoPreferredChannel, setDemoPreferredChannel] = useState<'video-call' | 'phone' | 'in-person'>('video-call');
   const [demoRequestMessage, setDemoRequestMessage] = useState('');
+  const [referralEmail, setReferralEmail] = useState('');
+  const [referralRewardValue, setReferralRewardValue] = useState('250');
+  const [referralTerms, setReferralTerms] = useState('Reward is issued after the referred merchant completes onboarding and qualifies under the referral programme.');
 
   const showSaved = (msg: string) => {
     setLocalToast(msg);
@@ -433,71 +451,38 @@ export function SettingsDetailScreen({
       case 'refer-friend':
         return {
           title: 'Refer KivoSell to a Friend',
-          subtitle: 'Earn store credits when fellow merchants join',
+          subtitle: 'Invite merchants and manage your referral rewards',
           body: (
             <div className="space-y-5 rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5 sm:p-6">
-              <div className="rounded-2xl border border-[#1261FF]/40 bg-gradient-to-br from-[#0F2142] to-[#09152B] p-5 text-center">
-                <p className="text-xs font-bold uppercase tracking-widest text-[#00C6E8]">
-                  YOUR REFERRAL CODE
-                </p>
-                <p className="mt-2 font-display text-3xl font-bold tracking-wider text-white">
-                  KIVO250
-                </p>
-                <p className="mt-1.5 text-xs sm:text-sm text-[#94A3B8]">
-                  Share your invite link and earn ₹250 credit for each active
-                  business onboarding.
-                </p>
-
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleCopyText(
-                        'ref-code',
-                        'KIVO250',
-                        'Referral code'
-                      )
-                    }
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#1E355E] bg-[#081020] px-4 text-xs sm:text-sm font-semibold text-white hover:border-[#00C6E8]/60"
-                  >
-                    {copiedKey === 'ref-code' ? (
-                      <Check className="h-4 w-4 text-[#00C6E8]" />
-                    ) : (
-                      <Copy className="h-4 w-4 text-[#00C6E8]" />
-                    )}
-                    <span>Copy Code</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleCopyText(
-                        'ref-link',
-                        `${storeUrl}?ref=KIVO250`,
-                        'Invite link'
-                      )
-                    }
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-xs sm:text-sm font-bold text-white hover:brightness-110"
-                  >
-                    <span>Copy Invite Link</span>
-                  </button>
+              {referralError && <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">{referralError} {onRetryLoadReferral && <button type="button" onClick={onRetryLoadReferral} className="ml-2 underline">Retry</button>}</div>}
+              {referralLoading ? <p className="text-sm text-[#94A3B8]">Loading referral programme...</p> : <>
+                <div className="rounded-2xl border border-[#1261FF]/40 bg-gradient-to-br from-[#0F2142] to-[#09152B] p-5 text-center">
+                  <p className="text-xs font-bold uppercase tracking-widest text-[#00C6E8]">YOUR REFERRAL CODE</p>
+                  <p className="mt-2 font-display text-3xl font-bold tracking-wider text-white">{referralSummary.code || 'Not created yet'}</p>
+                  <p className="mt-1.5 text-xs sm:text-sm text-[#94A3B8]">Reward: {referralSummary.rewardType === 'store_credit' ? '₹' : ''}{referralSummary.rewardValue} {referralSummary.rewardType === 'percentage' ? '%' : 'store credit'} per qualified referral</p>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                    <button type="button" disabled={!referralSummary.code} onClick={() => handleCopyText('ref-code', referralSummary.code, 'Referral code')} className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#1E355E] bg-[#081020] px-4 text-xs sm:text-sm font-semibold text-white disabled:opacity-40"><Copy className="h-4 w-4 text-[#00C6E8]" />Copy Code</button>
+                    <button type="button" disabled={!referralSummary.code} onClick={() => handleCopyText('ref-link', `${storeUrl}?ref=${referralSummary.code}`, 'Invite link')} className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-xs sm:text-sm font-bold text-white disabled:opacity-40">Copy Invite Link</button>
+                  </div>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 text-center">
-                <div className="rounded-2xl border border-[#1B2E52] bg-[#081020] p-4">
-                  <p className="text-xs text-[#94A3B8]">Friends Invited</p>
-                  <p className="mt-1 font-display text-2xl font-bold tabular-nums text-white">
-                    0
-                  </p>
+                <div className="grid grid-cols-2 gap-3 text-center">
+                  <div className="rounded-2xl border border-[#1B2E52] bg-[#081020] p-4"><p className="text-xs text-[#94A3B8]">Friends Invited</p><p className="mt-1 font-display text-2xl font-bold text-white">{referralSummary.invitedCount}</p></div>
+                  <div className="rounded-2xl border border-[#1B2E52] bg-[#081020] p-4"><p className="text-xs text-[#94A3B8]">Rewards Issued</p><p className="mt-1 font-display text-2xl font-bold text-[#00C6E8]">{referralSummary.rewardedCount}</p></div>
                 </div>
-                <div className="rounded-2xl border border-[#1B2E52] bg-[#081020] p-4">
-                  <p className="text-xs text-[#94A3B8]">Credits Earned</p>
-                  <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#00C6E8]">
-                    ₹0
-                  </p>
+                <SettingsToggleRow label="Enable Referral Programme" description="Allow your referral code to be used for new merchant invitations" checked={referralSummary.enabled} onChange={async (enabled) => { if (!onSaveReferral) return; const result = await onSaveReferral({ enabled, rewardType: referralSummary.rewardType, rewardValue: referralSummary.rewardValue, terms: referralSummary.terms }); if (!result.ok) setLocalToast(result.error || 'Unable to update referral programme.'); }} />
+                <div className="space-y-2">
+                  <label className="block text-xs font-semibold text-[#94A3B8]">Reward value</label>
+                  <input type="number" min="0" max="1000000" value={referralRewardValue} onChange={(e) => setReferralRewardValue(e.target.value)} className="h-11 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm text-white" />
+                  <textarea value={referralTerms} onChange={(e) => setReferralTerms(e.target.value)} rows={3} maxLength={1000} className="w-full rounded-xl border border-[#1E355E] bg-[#071021] p-3.5 text-sm text-white" />
+                  <button type="button" disabled={referralSaving || !onSaveReferral} onClick={async () => { if (!onSaveReferral) return; const result = await onSaveReferral({ enabled: referralSummary.enabled, rewardType: referralSummary.rewardType || 'store_credit', rewardValue: Number(referralRewardValue), terms: referralTerms }); if (result.ok) showSaved('Referral programme saved.'); else setLocalToast(result.error || 'Unable to save referral programme.'); }} className="inline-flex min-h-[42px] w-full items-center justify-center rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-sm font-bold text-white disabled:opacity-50">{referralSaving ? 'Saving...' : 'Save Referral Programme'}</button>
                 </div>
-              </div>
+                <div className="space-y-2 border-t border-[#162747] pt-4">
+                  <h3 className="text-sm font-bold text-white">Record an invitation</h3>
+                  <input type="email" value={referralEmail} onChange={(e) => setReferralEmail(e.target.value)} placeholder="Friend's email address" className="h-11 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-3.5 text-sm text-white" />
+                  <button type="button" disabled={!referralSummary.enabled || referralSaving || !onCreateReferralInvite} onClick={async () => { if (!onCreateReferralInvite) return; const result = await onCreateReferralInvite(referralEmail); if (result.ok) { setReferralEmail(''); showSaved('Invitation recorded. Share the copied invite link with your friend.'); } else setLocalToast(result.error || 'Unable to record invitation.'); }} className="inline-flex min-h-[42px] w-full items-center justify-center rounded-xl border border-[#1E355E] bg-[#081020] px-4 text-sm font-semibold text-[#00C6E8] disabled:opacity-50">Record Invitation</button>
+                  <p className="text-xs text-[#94A3B8]">This records the invite in KivoSell; it does not send an email automatically.</p>
+                </div>
+              </>}
             </div>
           ),
         };
