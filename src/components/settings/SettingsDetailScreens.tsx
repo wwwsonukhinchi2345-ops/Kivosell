@@ -12,6 +12,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useState } from 'react';
+import type { CustomFieldRecord, CustomFieldUiType } from '../../services/customFieldsService';
 import type {
   CompanyDetailsData,
   SettingsDemoState,
@@ -50,6 +51,14 @@ interface SettingsDetailScreenProps {
     autoApproveRequests: boolean;
     defaultResellerMargin: string;
   }) => Promise<{ ok: boolean; error?: string }>;
+  customFields?: CustomFieldRecord[];
+  customFieldsLoading?: boolean;
+  customFieldsSaving?: boolean;
+  customFieldsError?: string | null;
+  onRetryLoadCustomFields?: () => void;
+  onUpdateCustomFields?: (fields: CustomFieldRecord[]) => void;
+  onCreateCustomField?: (payload: { label: string; type: CustomFieldUiType }) => Promise<{ ok: boolean; error?: string }>;
+  onSaveCustomFields?: () => Promise<{ ok: boolean; error?: string }>;
 }
 
 const LANGUAGES = [
@@ -96,6 +105,14 @@ export function SettingsDetailScreen({
   resellerSettingsError = null,
   onRetryLoadResellerSettings,
   onSaveResellerSettings,
+  customFields = [],
+  customFieldsLoading = false,
+  customFieldsSaving = false,
+  customFieldsError = null,
+  onRetryLoadCustomFields,
+  onUpdateCustomFields,
+  onCreateCustomField,
+  onSaveCustomFields,
 }: SettingsDetailScreenProps) {
   const [localToast, setLocalToast] = useState<string | null>(null);
 
