@@ -12,6 +12,10 @@ import {
   fetchOwnCatalogueSettings,
   saveOwnCatalogueSettings,
 } from '../services/catalogueSettingsService';
+import {
+  fetchOwnResellerChannelSettings,
+  saveOwnResellerChannelSettings,
+} from '../services/resellerChannelSettingsService';
 import type { AccessibleCompanyWorkspace } from '../services/teamAccessService';
 import type {
   CompanyDetailsData,
@@ -46,6 +50,12 @@ export function SettingsPage({
   const [catalogueSettingsError, setCatalogueSettingsError] = useState<
     string | null
   >(null);
+  const [resellerSettingsLoading, setResellerSettingsLoading] =
+    useState(false);
+  const [resellerSettingsSaving, setResellerSettingsSaving] = useState(false);
+  const [resellerSettingsError, setResellerSettingsError] = useState<
+    string | null
+  >(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const loadCatalogueSettings = useCallback(async () => {
@@ -74,15 +84,45 @@ export function SettingsPage({
     }));
   }, []);
 
+  const loadResellerChannelSettings = useCallback(async () => {
+    setResellerSettingsLoading(true);
+    setResellerSettingsError(null);
+    const res = await fetchOwnResellerChannelSettings();
+    setResellerSettingsLoading(false);
+
+    if (!res.ok) {
+      setResellerSettingsError(
+        res.error || 'Unable to load reseller channel settings from Supabase.'
+      );
+      setDemoState((prev) => ({
+        ...prev,
+        resellerEnabled: res.settings.isEnabled,
+        resellerAutoApprove: res.settings.autoApproveRequests,
+        resellerMarginPercent: String(res.settings.defaultResellerMargin),
+      }));
+      return;
+    }
+
+    setDemoState((prev) => ({
+      ...prev,
+      resellerEnabled: res.settings.isEnabled,
+      resellerAutoApprove: res.settings.autoApproveRequests,
+      resellerMarginPercent: String(res.settings.defaultResellerMargin),
+    }));
+  }, []);
+
   useEffect(() => {
     void loadCatalogueSettings();
-  }, [loadCatalogueSettings]);
+    void loadResellerChannelSettings();
+  }, [loadCatalogueSettings, loadResellerChannelSettings]);
 
   useEffect(() => {
     if (activeOption === 'catalogue-settings') {
       void loadCatalogueSettings();
+    } else if (activeOption === 'reseller-channel') {
+      void loadResellerChannelSettings();
     }
-  }, [activeOption, loadCatalogueSettings]);
+  }, [activeOption, loadCatalogueSettings, loadResellerChannelSettings]);
 
   const handleSaveCatalogueSettings = async (payload: {
     showPrices: boolean;
@@ -115,6 +155,32 @@ export function SettingsPage({
       showSku: res.settings.showSku,
       whatsappEnquiry: res.settings.whatsappEnquiry,
       catalogueLayout: res.settings.catalogueLayout,
+    }));
+    return { ok: true };
+  };
+
+  const handleSaveResellerSettings = async (payload: {
+    isEnabled: boolean;
+    autoApproveRequests: boolean;
+    defaultResellerMargin: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    setResellerSettingsSaving(true);
+    setResellerSettingsError(null);
+    const res = await saveOwnResellerChannelSettings(payload);
+    setResellerSettingsSaving(false);
+
+    if (!res.ok) {
+      const msg =
+        res.error || 'Unable to save reseller channel settings to Supabase.';
+      setResellerSettingsError(msg);
+      return { ok: false, error: msg };
+    }
+
+    setDemoState((prev) => ({
+      ...prev,
+      resellerEnabled: res.settings.isEnabled,
+      resellerAutoApprove: res.settings.autoApproveRequests,
+      resellerMarginPercent: String(res.settings.defaultResellerMargin),
     }));
     return { ok: true };
   };
@@ -152,6 +218,11 @@ export function SettingsPage({
         catalogueSettingsError={catalogueSettingsError}
         onRetryLoadCatalogueSettings={() => void loadCatalogueSettings()}
         onSaveCatalogueSettings={handleSaveCatalogueSettings}
+        resellerSettingsLoading={resellerSettingsLoading}
+        resellerSettingsSaving={resellerSettingsSaving}
+        resellerSettingsError={resellerSettingsError}
+        onRetryLoadResellerSettings={() => void loadResellerChannelSettings()}
+        onSaveResellerSettings={handleSaveResellerSettings}
       />
     );
   }

@@ -41,6 +41,15 @@ interface SettingsDetailScreenProps {
     whatsappEnquiry: boolean;
     catalogueLayout: 'grid' | 'list';
   }) => Promise<{ ok: boolean; error?: string }>;
+  resellerSettingsLoading?: boolean;
+  resellerSettingsSaving?: boolean;
+  resellerSettingsError?: string | null;
+  onRetryLoadResellerSettings?: () => void;
+  onSaveResellerSettings?: (payload: {
+    isEnabled: boolean;
+    autoApproveRequests: boolean;
+    defaultResellerMargin: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const LANGUAGES = [
@@ -82,6 +91,11 @@ export function SettingsDetailScreen({
   catalogueSettingsError = null,
   onRetryLoadCatalogueSettings,
   onSaveCatalogueSettings,
+  resellerSettingsLoading = false,
+  resellerSettingsSaving = false,
+  resellerSettingsError = null,
+  onRetryLoadResellerSettings,
+  onSaveResellerSettings,
 }: SettingsDetailScreenProps) {
   const [localToast, setLocalToast] = useState<string | null>(null);
 
@@ -491,52 +505,97 @@ export function SettingsDetailScreen({
           subtitle: 'Control reseller onboarding and margins',
           body: (
             <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5 sm:p-6">
-              <div className="divide-y divide-[#162747]">
-                <SettingsToggleRow
-                  label="Enable Reseller Channel"
-                  description="Allow approved resellers to share and sell your catalogues"
-                  checked={demoState.resellerEnabled}
-                  onChange={(val) =>
-                    onUpdateDemoState((prev) => ({
-                      ...prev,
-                      resellerEnabled: val,
-                    }))
-                  }
-                />
-                <SettingsToggleRow
-                  label="Auto-Approve Reseller Requests"
-                  description="Immediately grant access when resellers sign up"
-                  checked={demoState.resellerAutoApprove}
-                  onChange={(val) =>
-                    onUpdateDemoState((prev) => ({
-                      ...prev,
-                      resellerAutoApprove: val,
-                    }))
-                  }
-                />
-              </div>
+              {resellerSettingsError && (
+                <div
+                  role="alert"
+                  className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs sm:text-sm text-rose-200"
+                >
+                  <span className="min-w-0 flex-1">{resellerSettingsError}</span>
+                  {onRetryLoadResellerSettings && (
+                    <button
+                      type="button"
+                      onClick={onRetryLoadResellerSettings}
+                      className="rounded-lg border border-rose-400/40 bg-rose-500/15 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-500/25"
+                    >
+                      Retry
+                    </button>
+                  )}
+                </div>
+              )}
 
-              <div className="mt-4">
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
-                  Default Reseller Margin (%)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={80}
-                  value={demoState.resellerMarginPercent}
-                  onChange={(e) =>
-                    onUpdateDemoState((prev) => ({
-                      ...prev,
-                      resellerMarginPercent: e.target.value,
-                    }))
-                  }
-                  className="h-12 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-4 text-sm tabular-nums text-white focus:border-[#00C6E8] focus:outline-none"
-                />
-              </div>
+              {resellerSettingsLoading ? (
+                <div className="space-y-3 py-2" aria-busy="true">
+                  <div className="h-14 animate-pulse rounded-xl bg-[#132240]" />
+                  <div className="h-14 animate-pulse rounded-xl bg-[#132240]" />
+                  <div className="h-12 animate-pulse rounded-xl bg-[#132240]" />
+                </div>
+              ) : (
+                <>
+                  <div className="divide-y divide-[#162747]">
+                    <SettingsToggleRow
+                      label="Enable Reseller Channel"
+                      description="Allow approved resellers to share and sell your catalogues"
+                      checked={demoState.resellerEnabled}
+                      onChange={(val) =>
+                        onUpdateDemoState((prev) => ({
+                          ...prev,
+                          resellerEnabled: val,
+                        }))
+                      }
+                    />
+                    <SettingsToggleRow
+                      label="Auto-Approve Reseller Requests"
+                      description="Immediately grant access when resellers sign up"
+                      checked={demoState.resellerAutoApprove}
+                      onChange={(val) =>
+                        onUpdateDemoState((prev) => ({
+                          ...prev,
+                          resellerAutoApprove: val,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="mt-4">
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
+                      Default Reseller Margin (%)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={80}
+                      value={demoState.resellerMarginPercent}
+                      onChange={(e) =>
+                        onUpdateDemoState((prev) => ({
+                          ...prev,
+                          resellerMarginPercent: e.target.value,
+                        }))
+                      }
+                      className="h-12 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-4 text-sm tabular-nums text-white focus:border-[#00C6E8] focus:outline-none"
+                    />
+                  </div>
+                </>
+              )}
 
               <SettingsSaveFooter
-                onSave={() => showSaved('Reseller channel settings saved.')}
+                label={resellerSettingsSaving ? 'Saving...' : 'Save Changes'}
+                disabled={resellerSettingsLoading || resellerSettingsSaving}
+                onSave={() => {
+                  setLocalToast(null);
+                  if (!onSaveResellerSettings) {
+                    showSaved('Reseller channel settings saved.');
+                    return;
+                  }
+                  void onSaveResellerSettings({
+                    isEnabled: demoState.resellerEnabled,
+                    autoApproveRequests: demoState.resellerAutoApprove,
+                    defaultResellerMargin: demoState.resellerMarginPercent,
+                  }).then((res) => {
+                    if (res.ok) {
+                      showSaved('Reseller channel settings saved.');
+                    }
+                  });
+                }}
               />
             </div>
           ),
