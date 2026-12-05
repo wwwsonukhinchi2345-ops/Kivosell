@@ -902,9 +902,15 @@ export function SettingsDetailScreen({
                 </select>
                 <button
                   type="button"
-                  onClick={() =>
-                    showSaved(`Exported ${reportPeriod} summary report (demo).`)
-                  }
+                  onClick={() => {
+                    const csv = ['Metric,Value', `Orders,${reportSummary.orderCount}`, `Gross Sales,${reportSummary.grossSales}`, `Collected,${reportSummary.amountCollected}`, `Outstanding,${reportSummary.outstandingAmount}`].join('\n');
+                    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `kivosell-report-${reportPeriod.toLowerCase().replaceAll(' ', '-')}.csv`;
+                    link.click();
+                    URL.revokeObjectURL(url);
+                  }}
                   className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-xs sm:text-sm font-bold text-white"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
@@ -912,6 +918,8 @@ export function SettingsDetailScreen({
                 </button>
               </div>
 
+              {reportError && <p role="alert" className="text-sm text-rose-300">{reportError}</p>}
+              {reportLoading && <p className="text-xs text-[#94A3B8]">Loading report data…</p>}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {[
                   { label: 'Total Views', value: '0' },
@@ -1954,16 +1962,18 @@ export function SettingsDetailScreen({
               </div>
 
               <SettingsSaveFooter
-                label="Submit Feedback"
+                label={feedbackSaving ? "Submitting…" : "Submit Feedback"}
+                disabled={feedbackSaving}
                 onSave={() => {
                   if (!feedbackMessage.trim()) {
                     setLocalToast('Please enter your suggestion first.');
                     return;
                   }
-                  setFeedbackMessage('');
-                  showSaved(
-                    'Thank you! Your feedback has been recorded (demo).'
-                  );
+                  void (async () => {
+                    const result = await onSubmitFeedback?.({ category: feedbackCategory, message: feedbackMessage });
+                    if (result?.ok) { setFeedbackMessage(''); showSaved('Thank you! Your feedback has been submitted.'); }
+                    else setLocalToast(result?.error || 'Unable to submit feedback.');
+                  })();
                 }}
               />
             </div>
