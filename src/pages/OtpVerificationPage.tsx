@@ -13,7 +13,7 @@ import {
 } from '../components/brand/AuthProviderLogos';
 import { KivoSellLogo } from '../components/brand/KivoSellLogo';
 import { PrimaryButton } from '../components/ui/PrimaryButton';
-import { sendWhatsAppOtp, verifyWhatsAppOtp } from '../services/authClient';
+import { isSupabaseWhatsAppAuthEnabled, sendSupabasePhoneOtp, sendWhatsAppOtp, verifySupabasePhoneOtp, verifyWhatsAppOtp } from '../services/authClient';
 import type {
   AuthProvider,
   AuthSubmissionPayload,
@@ -105,7 +105,10 @@ export function OtpVerificationPage({
       return;
     }
 
-    const result = await sendWhatsAppOtp(authPayload.e164Phone, mode);
+    const useSupabasePhoneAuth = deliveryMode === 'supabase_auth' || (mode === 'login' && isSupabaseWhatsAppAuthEnabled());
+    const result = useSupabasePhoneAuth
+      ? await sendSupabasePhoneOtp(authPayload.e164Phone)
+      : await sendWhatsAppOtp(authPayload.e164Phone, mode);
     setIsResending(false);
 
     if (!result.ok) {
@@ -161,10 +164,12 @@ export function OtpVerificationPage({
       return;
     }
 
-    const result = await verifyWhatsAppOtp(authPayload.e164Phone, token);
+    const result = deliveryMode === 'supabase_auth'
+      ? await verifySupabasePhoneOtp(authPayload.e164Phone, token)
+      : await verifyWhatsAppOtp(authPayload.e164Phone, token);
     setIsVerifying(false);
 
-    if (!result.ok || !result.verified) {
+    if (!result.ok || (deliveryMode !== 'supabase_auth' && !result.verified)) {
       setErrorMessage(
         result.message || 'Invalid verification code. Please try again.'
       );
