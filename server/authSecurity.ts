@@ -50,7 +50,7 @@ export function verifyStandardWebhook(
   const webhookId = headers.webhookId?.trim() ?? '';
   const timestampText = headers.webhookTimestamp?.trim() ?? '';
   const signatureHeader = headers.webhookSignature?.trim() ?? '';
-  if (!webhookId || !/^\\d+$/.test(timestampText) || !signatureHeader) return false;
+  if (!webhookId || !/^\d+$/.test(timestampText) || !signatureHeader) return false;
 
   const timestamp = Number(timestampText);
   if (!Number.isSafeInteger(timestamp) || Math.abs(nowSeconds - timestamp) > toleranceSeconds) {
@@ -70,7 +70,7 @@ export function verifyStandardWebhook(
 
   const signedContent = `${webhookId}.${timestampText}.${rawBody}`;
   const expected = crypto.createHmac('sha256', key).update(signedContent).digest();
-  const candidates = signatureHeader.split(/\\s+/);
+  const candidates = signatureHeader.split(/\s+/);
   for (const candidate of candidates) {
     const match = /^v1,([A-Za-z0-9+/]+=*)$/.exec(candidate);
     if (!match) continue;
