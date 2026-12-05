@@ -14,6 +14,7 @@ import {
 import { useState } from 'react';
 import type { CustomFieldRecord, CustomFieldUiType } from '../../services/customFieldsService';
 import type { CouponRecord } from '../../services/couponsService';
+import type { ShippingSettings } from '../../services/shippingSettingsService';
 import type {
   CompanyDetailsData,
   SettingsDemoState,
@@ -68,6 +69,11 @@ interface SettingsDetailScreenProps {
   onUpdateCoupons?: (coupons: CouponRecord[]) => void;
   onCreateCoupon?: (payload: { code: string; discountPercent: number | string; minOrderAmount: number | string }) => Promise<{ ok: boolean; error?: string }>;
   onSaveCoupons?: () => Promise<{ ok: boolean; error?: string }>;
+  shippingLoading?: boolean;
+  shippingSaving?: boolean;
+  shippingError?: string | null;
+  onRetryLoadShipping?: () => void;
+  onSaveShipping?: (settings: ShippingSettings) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const LANGUAGES = [
@@ -130,6 +136,11 @@ export function SettingsDetailScreen({
   onUpdateCoupons,
   onCreateCoupon,
   onSaveCoupons,
+  shippingLoading = false,
+  shippingSaving = false,
+  shippingError = null,
+  onRetryLoadShipping,
+  onSaveShipping,
 }: SettingsDetailScreenProps) {
   const [localToast, setLocalToast] = useState<string | null>(null);
 
@@ -1101,78 +1112,47 @@ export function SettingsDetailScreen({
           subtitle: 'Define delivery fees and free-shipping rules',
           body: (
             <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5 sm:p-6 space-y-4">
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                {(
-                  [
-                    { id: 'free', label: 'Free Shipping' },
-                    { id: 'flat', label: 'Flat Rate' },
-                    { id: 'threshold', label: 'Order Threshold' },
-                  ] as const
-                ).map((mode) => (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    onClick={() =>
-                      onUpdateDemoState((prev) => ({
-                        ...prev,
-                        shippingMode: mode.id,
-                      }))
-                    }
-                    className={`min-h-[46px] rounded-xl border px-3 text-sm font-semibold transition-colors ${
-                      demoState.shippingMode === mode.id
-                        ? 'border-[#00C6E8] bg-gradient-to-r from-[#1261FF]/25 to-[#00C6E8]/20 text-white'
-                        : 'border-[#1E355E] bg-[#081020] text-[#94A3B8] hover:text-white'
-                    }`}
-                  >
-                    {mode.label}
-                  </button>
-                ))}
-              </div>
-
-              {demoState.shippingMode !== 'free' && (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
-                      Flat Delivery Fee (₹)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={demoState.flatShippingFee}
-                      onChange={(e) =>
-                        onUpdateDemoState((prev) => ({
-                          ...prev,
-                          flatShippingFee: e.target.value,
-                        }))
-                      }
-                      className="h-12 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-4 text-sm tabular-nums text-white focus:border-[#00C6E8] focus:outline-none"
-                    />
-                  </div>
-                  {demoState.shippingMode === 'threshold' && (
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
-                        Free Shipping Above (₹)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={demoState.freeShippingThreshold}
-                        onChange={(e) =>
-                          onUpdateDemoState((prev) => ({
-                            ...prev,
-                            freeShippingThreshold: e.target.value,
-                          }))
-                        }
-                        className="h-12 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-4 text-sm tabular-nums text-white focus:border-[#00C6E8] focus:outline-none"
-                      />
-                    </div>
-                  )}
+              {shippingError && (
+                <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">
+                  {shippingError}
+                  {onRetryLoadShipping && <button type="button" onClick={onRetryLoadShipping} className="ml-2 underline">Retry</button>}
                 </div>
               )}
-
-              <SettingsSaveFooter
-                onSave={() => showSaved('Shipping cost settings saved.')}
-              />
+              {shippingLoading ? <p className="text-sm text-[#94A3B8]">Loading shipping settings...</p> : (
+                <>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    {([
+                      { id: 'free', label: 'Free Shipping' },
+                      { id: 'flat', label: 'Flat Rate' },
+                      { id: 'threshold', label: 'Order Threshold' },
+                    ] as const).map((mode) => (
+                      <button key={mode.id} type="button" onClick={() => onUpdateDemoState((prev) => ({ ...prev, shippingMode: mode.id }))} className={\`min-h-[46px] rounded-xl border px-3 text-sm font-semibold transition-colors \${demoState.shippingMode === mode.id ? 'border-[#00C6E8] bg-gradient-to-r from-[#1261FF]/25 to-[#00C6E8]/20 text-white' : 'border-[#1E355E] bg-[#081020] text-[#94A3B8] hover:text-white'}\`}>
+                        {mode.label}
+                      </button>
+                    ))}
+                  </div>
+                  {demoState.shippingMode !== 'free' && (
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">Flat Delivery Fee (₹)</label>
+                        <input type="number" min={0} value={demoState.flatShippingFee} onChange={(e) => onUpdateDemoState((prev) => ({ ...prev, flatShippingFee: e.target.value }))} className="h-12 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-4 text-sm tabular-nums text-white focus:border-[#00C6E8] focus:outline-none" />
+                      </div>
+                      {demoState.shippingMode === 'threshold' && (
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">Free Shipping Above (₹)</label>
+                          <input type="number" min={0} value={demoState.freeShippingThreshold} onChange={(e) => onUpdateDemoState((prev) => ({ ...prev, freeShippingThreshold: e.target.value }))} className="h-12 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-4 text-sm tabular-nums text-white focus:border-[#00C6E8] focus:outline-none" />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <SettingsSaveFooter label={shippingSaving ? 'Saving...' : 'Save Changes'} disabled={shippingSaving} onSave={async () => {
+                    if (!onSaveShipping || shippingSaving) return;
+                    const result = await onSaveShipping({ mode: demoState.shippingMode, flatFee: demoState.flatShippingFee, freeThreshold: demoState.freeShippingThreshold });
+                    if (result.ok) showSaved('Shipping cost settings saved.');
+                    else setLocalToast(result.error || 'Unable to save shipping settings.');
+                  }} />
+                </>
+              )}
             </div>
           ),
         };
