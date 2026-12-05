@@ -79,6 +79,11 @@ interface SettingsDetailScreenProps {
   facebookPixelError?: string | null;
   onRetryLoadFacebookPixel?: () => void;
   onSaveFacebookPixel?: (settings: { pixelId: string; trackViewContent: boolean; trackAddToCart: boolean; trackPurchase: boolean }) => Promise<{ ok: boolean; error?: string }>;
+  paymentGatewayLoading?: boolean;
+  paymentGatewaySaving?: boolean;
+  paymentGatewayError?: string | null;
+  onRetryLoadPaymentGateway?: () => void;
+  onSavePaymentGateway?: (settings: { codEnabled: boolean; upiEnabled: boolean; onlineEnabled: boolean; upiId: string }) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const LANGUAGES = [
@@ -151,6 +156,11 @@ export function SettingsDetailScreen({
   facebookPixelError = null,
   onRetryLoadFacebookPixel,
   onSaveFacebookPixel,
+  paymentGatewayLoading = false,
+  paymentGatewaySaving = false,
+  paymentGatewayError = null,
+  onRetryLoadPaymentGateway,
+  onSavePaymentGateway,
 }: SettingsDetailScreenProps) {
   const [localToast, setLocalToast] = useState<string | null>(null);
 
@@ -1052,66 +1062,70 @@ export function SettingsDetailScreen({
       case 'payment-gateway':
         return {
           title: 'Payment Gateway Settings',
-          subtitle: 'Configure storefront checkout payment methods (demo)',
+          subtitle: 'Configure storefront checkout payment preferences',
           body: (
             <div className="rounded-3xl border border-[#1B2E52] bg-[#0D1729]/95 p-5 sm:p-6">
-              <div className="divide-y divide-[#162747]">
-                <SettingsToggleRow
-                  label="Cash on Delivery (COD)"
-                  description="Allow customers to pay upon order delivery"
-                  checked={demoState.paymentCodEnabled}
-                  onChange={(val) =>
-                    onUpdateDemoState((prev) => ({
-                      ...prev,
-                      paymentCodEnabled: val,
-                    }))
-                  }
-                />
-                <SettingsToggleRow
-                  label="UPI / QR Payments"
-                  description="Accept direct UPI transfers using your business VPA"
-                  checked={demoState.paymentUpiEnabled}
-                  onChange={(val) =>
-                    onUpdateDemoState((prev) => ({
-                      ...prev,
-                      paymentUpiEnabled: val,
-                    }))
-                  }
-                />
-                <SettingsToggleRow
-                  label="Online Card & Netbanking"
-                  description="Frontend preview toggle — gateway integration added later"
-                  checked={demoState.paymentOnlineEnabled}
-                  onChange={(val) =>
-                    onUpdateDemoState((prev) => ({
-                      ...prev,
-                      paymentOnlineEnabled: val,
-                    }))
-                  }
-                />
-              </div>
-
-              <div className="mt-4">
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
-                  Merchant UPI ID
-                </label>
-                <input
-                  type="text"
-                  value={demoState.upiId}
-                  onChange={(e) =>
-                    onUpdateDemoState((prev) => ({
-                      ...prev,
-                      upiId: e.target.value,
-                    }))
-                  }
-                  placeholder="yourstore@upi"
-                  className="h-12 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-4 text-sm text-white focus:border-[#00C6E8] focus:outline-none"
-                />
-              </div>
-
-              <SettingsSaveFooter
-                onSave={() => showSaved('Payment method preferences saved.')}
-              />
+              {paymentGatewayError && (
+                <div role="alert" className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">
+                  {paymentGatewayError}
+                  {onRetryLoadPaymentGateway && <button type="button" onClick={onRetryLoadPaymentGateway} className="ml-2 underline">Retry</button>}
+                </div>
+              )}
+              {paymentGatewayLoading ? <p className="text-sm text-[#94A3B8]">Loading payment preferences...</p> : (
+                <>
+                  <div className="divide-y divide-[#162747]">
+                    <SettingsToggleRow
+                      label="Cash on Delivery (COD)"
+                      description="Allow customers to pay upon order delivery"
+                      checked={demoState.paymentCodEnabled}
+                      onChange={(val) => onUpdateDemoState((prev) => ({ ...prev, paymentCodEnabled: val }))}
+                    />
+                    <SettingsToggleRow
+                      label="UPI / QR Payments"
+                      description="Save your business UPI details for direct transfers"
+                      checked={demoState.paymentUpiEnabled}
+                      onChange={(val) => onUpdateDemoState((prev) => ({ ...prev, paymentUpiEnabled: val }))}
+                    />
+                    <SettingsToggleRow
+                      label="Online Card & Netbanking"
+                      description="Save checkout preference; a live gateway and verified credentials are still required to process payments"
+                      checked={demoState.paymentOnlineEnabled}
+                      onChange={(val) => onUpdateDemoState((prev) => ({ ...prev, paymentOnlineEnabled: val }))}
+                    />
+                  </div>
+                  <div className="mt-4">
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
+                      Merchant UPI ID
+                    </label>
+                    <input
+                      type="text"
+                      value={demoState.upiId}
+                      onChange={(e) => onUpdateDemoState((prev) => ({ ...prev, upiId: e.target.value }))}
+                      placeholder="yourstore@upi"
+                      autoComplete="off"
+                      className="h-12 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-4 text-sm text-white focus:border-[#00C6E8] focus:outline-none"
+                    />
+                  </div>
+                  <SettingsSaveFooter
+                    label={paymentGatewaySaving ? 'Saving...' : 'Save Changes'}
+                    disabled={paymentGatewaySaving}
+                    onSave={async () => {
+                      if (!onSavePaymentGateway || paymentGatewaySaving) return;
+                      const result = await onSavePaymentGateway({
+                        codEnabled: demoState.paymentCodEnabled,
+                        upiEnabled: demoState.paymentUpiEnabled,
+                        onlineEnabled: demoState.paymentOnlineEnabled,
+                        upiId: demoState.upiId,
+                      });
+                      if (result.ok) showSaved('Payment preferences saved.');
+                      else setLocalToast(result.error || 'Unable to save payment preferences.');
+                    }}
+                  />
+                  <p className="mt-3 text-xs leading-relaxed text-[#94A3B8]">
+                    These are checkout preferences only. Online payment collection remains inactive until a supported gateway is connected and its credentials are securely configured.
+                  </p>
+                </>
+              )}
             </div>
           ),
         };
