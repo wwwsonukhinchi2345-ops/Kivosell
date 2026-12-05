@@ -876,12 +876,16 @@ async function createApp() {
     const signatureHeader =
       req.get('x-razorpay-signature') || req.get('x-kivosell-signature') || '';
     const body = req.body ?? {};
+    const payload = body.payload ?? {};
+    const paymentEntity = payload.payment?.entity ?? {};
+    const refundEntity = payload.refund?.entity ?? {};
 
     if (!signatureHeader || !rawBody) {
       res.status(400).json({ ok: false, message: 'Missing webhook signature or body.' });
       return;
     }
 
+    const refundPaise = refundEntity.amount;
     const result = processVerifiedWebhookEvent({
       rawBody,
       signatureHeader,
@@ -889,15 +893,37 @@ async function createApp() {
       transactionRef:
         typeof body.transactionRef === 'string' ? body.transactionRef : undefined,
       gatewayOrderId:
-        typeof body.gatewayOrderId === 'string' ? body.gatewayOrderId : undefined,
+        typeof body.gatewayOrderId === 'string'
+          ? body.gatewayOrderId
+          : typeof paymentEntity.order_id === 'string'
+            ? paymentEntity.order_id
+            : undefined,
       gatewayPaymentId:
-        typeof body.gatewayPaymentId === 'string' ? body.gatewayPaymentId : undefined,
+        typeof body.gatewayPaymentId === 'string'
+          ? body.gatewayPaymentId
+          : typeof paymentEntity.id === 'string'
+            ? paymentEntity.id
+            : typeof refundEntity.payment_id === 'string'
+              ? refundEntity.payment_id
+              : undefined,
       paymentMethod:
-        typeof body.paymentMethod === 'string' ? body.paymentMethod : undefined,
+        typeof body.paymentMethod === 'string'
+          ? body.paymentMethod
+          : typeof paymentEntity.method === 'string'
+            ? paymentEntity.method
+            : undefined,
       failureReason:
-        typeof body.failureReason === 'string' ? body.failureReason : undefined,
+        typeof body.failureReason === 'string'
+          ? body.failureReason
+          : typeof paymentEntity.error_description === 'string'
+            ? paymentEntity.error_description
+            : undefined,
       refundAmount:
-        typeof body.refundAmount === 'number' ? body.refundAmount : undefined,
+        typeof body.refundAmount === 'number'
+          ? body.refundAmount
+          : typeof refundPaise === 'number'
+            ? refundPaise / 100
+            : undefined,
     });
 
     if (!result.ok) {
