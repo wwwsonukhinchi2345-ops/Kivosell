@@ -34,3 +34,55 @@ export function isAllowedTruecallerEndpoint(rawUrl: unknown): rawUrl is string {
     return false;
   }
 }
+
+
+export function verifyStandardWebhook(
+  rawBody: string,
+  headers: {
+    webhookId?: string | null;
+    webhookTimestamp?: string | null;
+    webhookSignature?: string | null;
+  },
+  secret: string,
+  nowSeconds = Math.floor(Date.now() / 1000),
+  toleranceSeconds = 300
+): boolean {
+  const webhookId = headers.webhookId?.trim() ?? '';
+  const timestampText = headers.webhookTimestamp?.trim() ?? '';
+  const signatureHeader = headers.webhookSignature?.trim() ?? '';
+  if (!webhookId || !/^\\d+$/.test(timestampText) || !signatureHeader) return false;
+
+  const timestamp = Number(timestampText);
+  if (!Number.isSafeInteger(timestamp) || Math.abs(nowSeconds - timestamp) > toleranceSeconds) {
+    return false;
+  }
+
+  const secretMatch = /^v1,whsec_([A-Za-z0-9+/]+=*)$/.exec(secret.trim());
+  if (!secretMatch) return false;
+
+  let key: Buffer;
+  try {
+    key = Buffer.from(secretMatch[1], 'base64');
+  } catch {
+    return false;
+  }
+  if (key.length === 0) return false;
+
+  const signedContent = `${webhookId}.${timestampText}.${rawBody}`;
+  const expected = crypto.createHmac('sha256', key).update(signedContent).digest();
+  const candidates = signatureHeader.split(/\\s+/);
+  for (const candidate of candidates) {
+    const match = /^v1,([A-Za-z0-9+/]+=*)$/.exec(candidate);
+    if (!match) continue;
+    let supplied: Buffer;
+    try {
+      supplied = Buffer.from(match[1], 'base64');
+    } catch {
+      continue;
+    }
+    if (supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected)) {
+      return true;
+    }
+  }
+  return false;
+}
