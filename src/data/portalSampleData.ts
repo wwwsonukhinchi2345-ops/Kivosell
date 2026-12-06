@@ -145,6 +145,13 @@ export const PORTAL_NAVIGATION: PortalMainNavConfig[] = [
         phaseLabel: 'Phase 5',
       },
       {
+        id: 'store-enquiries',
+        label: 'Customer Enquiries',
+        description: 'View real customer enquiries submitted from your published storefront.',
+        group: 'Overview',
+        phaseLabel: 'Phase 5',
+      },
+      {
         id: 'store-preview',
         label: 'Store Preview',
         description:
