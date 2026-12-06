@@ -464,11 +464,9 @@ export function StorePage({
           catalogues={catalogues}
           catalogueSettings={catalogueSettings}
           onUpdateStore={(updater) => {
-            setStore((prev) => {
-              const next = updater(prev);
-              storeRef.current = next;
-              return next;
-            });
+            const next = updater(storeRef.current);
+            storeRef.current = next;
+            setStore(next);
           }}
           onUpdateCompanyDetails={onUpdateCompanyDetails}
           onUploadLogoFile={handleUploadStoreLogo}
