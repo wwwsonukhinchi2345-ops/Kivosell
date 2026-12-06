@@ -145,5 +145,23 @@ export function PublicStorefrontPage({ slug }: PublicStorefrontPageProps) {
     </main>;
   }
 
-  return <PublicStorefrontView config={config} catalogues={catalogues} products={products} isPublished />;
+  const submitEnquiry = async (enquiry: import('../types/storeBuilder').StoreEnquiryRecord & {
+    items: Array<{ productId: string; quantity: number; variantName?: string }>;
+  }): Promise<string> => {
+    const supabase = await getSupabaseClient();
+    if (!supabase) throw new Error('Enquiry service is temporarily unavailable. Please contact the store directly.');
+    const { data, error } = await supabase.functions.invoke('submit-store-enquiry', {
+      body: {
+        slug, customer_name: enquiry.customerName, customer_phone: enquiry.customerPhone,
+        business_name: enquiry.businessName || '', notes: enquiry.notes,
+        items: enquiry.items.map((item) => ({ product_id: item.productId, quantity: item.quantity, variant_name: item.variantName || '' })),
+      },
+    });
+    if (error || !data?.ok || typeof data.reference !== 'string') {
+      throw new Error(data?.error || error?.message || 'Your enquiry could not be sent. Please contact the store directly.');
+    }
+    return data.reference;
+  };
+
+  return <PublicStorefrontView config={config} catalogues={catalogues} products={products} isPublished onSubmitEnquiry={submitEnquiry} />;
 }
