@@ -6,6 +6,7 @@ interface SettingsSubPageShellProps {
   subtitle?: string;
   onBack: () => void;
   toastMessage?: string | null;
+  toastPosition?: 'top' | 'bottom';
   onDismissToast?: () => void;
   children: ReactNode;
 }
@@ -15,6 +16,7 @@ export function SettingsSubPageShell({
   subtitle,
   onBack,
   toastMessage,
+  toastPosition = 'bottom',
   onDismissToast,
   children,
 }: SettingsSubPageShellProps) {
@@ -55,8 +57,9 @@ export function SettingsSubPageShell({
 
       {toastMessage && (
         <div
-          role="status"
-          className="fixed bottom-6 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-[#00C6E8]/45 bg-[#0D1729]/95 px-4 py-3 text-xs sm:text-sm font-medium text-white shadow-2xl backdrop-blur-md"
+          role={/unable|could not|failed|error|not found|sign in/i.test(toastMessage) ? 'alert' : 'status'}
+          aria-live={/unable|could not|failed|error|not found|sign in/i.test(toastMessage) ? 'assertive' : 'polite'}
+          className={`fixed left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-[#00C6E8]/45 bg-[#0D1729]/95 px-4 py-3 text-xs font-medium text-white shadow-2xl backdrop-blur-md sm:text-sm ${toastPosition === 'top' ? 'top-[calc(env(safe-area-inset-top)+5rem)]' : 'bottom-6'}`}
         >
           <span className="min-w-0 flex-1">{toastMessage}</span>
           {onDismissToast && (
