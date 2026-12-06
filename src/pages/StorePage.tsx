@@ -10,7 +10,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   EditDomainModal,
   PublishCataloguesModal,
@@ -106,6 +106,10 @@ export function StorePage({
   const [activeSubPage, setActiveSubPage] = useState<StoreSubPageId | null>(
     null
   );
+  const storeRef = useRef(store);
+  useEffect(() => {
+    storeRef.current = store;
+  }, [store]);
   const [isEditDomainOpen, setIsEditDomainOpen] = useState(false);
   const [isPublishModalOpen, setIsPublishModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -459,12 +463,18 @@ export function StorePage({
           companyDetails={companyDetails}
           catalogues={catalogues}
           catalogueSettings={catalogueSettings}
-          onUpdateStore={setStore}
+          onUpdateStore={(updater) => {
+            setStore((prev) => {
+              const next = updater(prev);
+              storeRef.current = next;
+              return next;
+            });
+          }}
           onUpdateCompanyDetails={onUpdateCompanyDetails}
           onUploadLogoFile={handleUploadStoreLogo}
           onSaveBasicDetails={handleSaveBasicDetails}
           onPersistStore={async (nextStore, options) => {
-            const target = nextStore ?? store;
+            const target = nextStore ?? storeRef.current;
             if (!hasRemoteSession && !isSupabaseAuthenticated) {
               return {
                 ok: false,
