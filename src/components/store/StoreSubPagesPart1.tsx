@@ -57,6 +57,10 @@ interface StoreSubPagesPart1Props {
     ok: boolean;
     error?: string;
   }>;
+  onSaveDesignSettings?: (nextStore: StoreState) => Promise<{
+    ok: boolean;
+    error?: string;
+  }>;
   onAddCustomer?: (input: Omit<StoreCustomer, 'id'>) => Promise<{
     ok: boolean;
     customer?: StoreCustomer;
@@ -118,6 +122,7 @@ export function StoreSubPagesPart1({
   onSaveBasicDetails,
   onPersistStore,
   onSaveAppSettings,
+  onSaveDesignSettings,
   onAddCustomer,
   onDeleteCustomer,
   onBack,
@@ -181,6 +186,22 @@ export function StoreSubPagesPart1({
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unable to save changes.';
+      setLocalToast(errorMessage);
+      onNotify(errorMessage);
+    }
+  };
+
+  const saveDesignSettings = async (message: string, nextStore: StoreState) => {
+    try {
+      if (!onSaveDesignSettings) {
+        throw new Error('Design settings save is not connected. No changes were saved.');
+      }
+      const result = await onSaveDesignSettings(nextStore);
+      if (!result.ok) throw new Error(result.error || 'Unable to save design settings.');
+      setLocalToast(message);
+      onNotify(message);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unable to save design settings.';
       setLocalToast(errorMessage);
       onNotify(errorMessage);
     }
@@ -504,7 +525,7 @@ export function StoreSubPagesPart1({
 
               <SettingsSaveFooter
                 label="Apply Theme"
-                onSave={() => notifySaved('Store theme customization saved.')}
+                onSave={() => saveDesignSettings('Store theme customization saved.', store)}
               />
             </div>
           ),
@@ -541,13 +562,13 @@ export function StoreSubPagesPart1({
                           disabled={idx === 0}
                           aria-label={`Move ${item.label} up`}
                           onClick={() => {
-                            onUpdateStore((prev) => {
-                              const next = [...prev.siteMenuItems];
-                              const temp = next[idx - 1];
-                              next[idx - 1] = next[idx];
-                              next[idx] = temp;
-                              return { ...prev, siteMenuItems: next };
-                            });
+                            const nextItems = [...store.siteMenuItems];
+                            const temp = nextItems[idx - 1];
+                            nextItems[idx - 1] = nextItems[idx];
+                            nextItems[idx] = temp;
+                            const nextStore = { ...store, siteMenuItems: nextItems };
+                            onUpdateStore(() => nextStore);
+                            void saveDesignSettings('Menu order saved.', nextStore);
                           }}
                           className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#1B2E52] bg-[#081020] text-[#CBD5E1] disabled:opacity-35 hover:text-white"
                         >
@@ -559,13 +580,13 @@ export function StoreSubPagesPart1({
                           disabled={idx === store.siteMenuItems.length - 1}
                           aria-label={`Move ${item.label} down`}
                           onClick={() => {
-                            onUpdateStore((prev) => {
-                              const next = [...prev.siteMenuItems];
-                              const temp = next[idx + 1];
-                              next[idx + 1] = next[idx];
-                              next[idx] = temp;
-                              return { ...prev, siteMenuItems: next };
-                            });
+                            const nextItems = [...store.siteMenuItems];
+                            const temp = nextItems[idx + 1];
+                            nextItems[idx + 1] = nextItems[idx];
+                            nextItems[idx] = temp;
+                            const nextStore = { ...store, siteMenuItems: nextItems };
+                            onUpdateStore(() => nextStore);
+                            void saveDesignSettings('Menu order saved.', nextStore);
                           }}
                           className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#1B2E52] bg-[#081020] text-[#CBD5E1] disabled:opacity-35 hover:text-white"
                         >
@@ -589,13 +610,12 @@ export function StoreSubPagesPart1({
                           type="button"
                           aria-label={`Delete ${item.label}`}
                           onClick={() => {
-                            onUpdateStore((prev) => ({
-                              ...prev,
-                              siteMenuItems: prev.siteMenuItems.filter(
-                                (m) => m.id !== item.id
-                              ),
-                            }));
-                            notifySaved(`Deleted menu item "${item.label}".`);
+                            const nextStore = {
+                              ...store,
+                              siteMenuItems: store.siteMenuItems.filter((m) => m.id !== item.id),
+                            };
+                            onUpdateStore(() => nextStore);
+                            void saveDesignSettings(`Deleted menu item "${item.label}".`, nextStore);
                           }}
                           className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#1B2E52] bg-[#081020] text-[#94A3B8] hover:text-rose-300"
                         >
@@ -653,21 +673,22 @@ export function StoreSubPagesPart1({
                         `/${menuLabel.trim().toLowerCase().replace(/\s+/g, '-')}`;
 
                       if (editingMenuId) {
-                        onUpdateStore((prev) => ({
-                          ...prev,
-                          siteMenuItems: prev.siteMenuItems.map((m) =>
+                        const nextStore = {
+                          ...store,
+                          siteMenuItems: store.siteMenuItems.map((m) =>
                             m.id === editingMenuId
                               ? { ...m, label: menuLabel.trim(), target }
                               : m
                           ),
-                        }));
+                        };
+                        onUpdateStore(() => nextStore);
                         setEditingMenuId(null);
-                        notifySaved('Menu item updated.');
+                        void saveDesignSettings('Menu item updated.', nextStore);
                       } else {
-                        onUpdateStore((prev) => ({
-                          ...prev,
+                        const nextStore = {
+                          ...store,
                           siteMenuItems: [
-                            ...prev.siteMenuItems,
+                            ...store.siteMenuItems,
                             {
                               id: `menu-${Date.now()}`,
                               label: menuLabel.trim(),
@@ -675,8 +696,9 @@ export function StoreSubPagesPart1({
                               visible: true,
                             },
                           ],
-                        }));
-                        notifySaved('Menu item added.');
+                        };
+                        onUpdateStore(() => nextStore);
+                        void saveDesignSettings('Menu item added.', nextStore);
                       }
                       setMenuLabel('');
                       setMenuTarget('');
