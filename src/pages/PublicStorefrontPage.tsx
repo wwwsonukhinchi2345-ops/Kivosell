@@ -163,5 +163,5 @@ export function PublicStorefrontPage({ slug }: PublicStorefrontPageProps) {
     return data.reference;
   };
 
-  return <PublicStorefrontView config={config} catalogues={catalogues} products={products} isPublished onSubmitEnquiry={submitEnquiry} />;
+  return <PublicStorefrontView config={config} catalogues={catalogues} products={products} isPublished onSubmitPublicEnquiry={submitEnquiry} />;
 }
