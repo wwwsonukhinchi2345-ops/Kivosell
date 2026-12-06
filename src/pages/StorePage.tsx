@@ -127,9 +127,10 @@ export function StorePage({
       const snap = syncRes.storeAppSnapshot;
       const remotePubSlug = syncRes.publicStorefront?.public_slug?.trim();
       const companyDomain = syncRes.company?.domain?.trim();
+      const normalizedCompanyDomain = companyDomain?.replace(/\\.kivosell\\.app$/i, '.kivosell.store');
       const resolvedDomain = remotePubSlug
         ? `${remotePubSlug}.kivosell.store`
-        : companyDomain || undefined;
+        : normalizedCompanyDomain || undefined;
 
       setStore((prev) => {
         const next: StoreState = {
