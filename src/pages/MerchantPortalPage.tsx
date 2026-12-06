@@ -1,4 +1,4 @@
-import { Check, UserPlus, X } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, UserPlus, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CreateLabelModal,
@@ -1876,23 +1876,34 @@ export function MerchantPortalPage({
         onCreateLabel={handleCreateLabel}
       />
 
-      {/* Non-intrusive Toast Notification */}
-      {toastMessage && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-5 z-50 flex max-w-sm items-center justify-between gap-3 rounded-2xl border border-[#00C6E8]/45 bg-[#0D1729]/95 px-4 py-3 text-xs sm:text-sm font-medium text-white shadow-2xl backdrop-blur-md"
-        >
-          <span className="min-w-0 flex-1">{toastMessage}</span>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            aria-label="Dismiss notification"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#94A3B8] hover:text-white"
+      {/* Consistent action feedback for catalogue, product, order, payment and store actions */}
+      {toastMessage && (() => {
+        const isError = /unable|could not|failed|failure|error|cannot|not found|please enter|invalid|denied/i.test(toastMessage);
+        return (
+          <div
+            role={isError ? 'alert' : 'status'}
+            aria-live={isError ? 'assertive' : 'polite'}
+            className={`fixed bottom-5 right-5 z-50 flex max-w-sm items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-medium text-white shadow-2xl backdrop-blur-md sm:text-sm ${isError ? 'border-rose-400/50 bg-[#25111A]/95' : 'border-emerald-400/45 bg-[#0D211D]/95'}`}
           >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-      )}
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              {isError ? (
+                <AlertCircle className="h-5 w-5 shrink-0 text-rose-300" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" aria-hidden="true" />
+              )}
+              <span>{toastMessage}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setToastMessage(null)}
+              aria-label="Dismiss notification"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#94A3B8] hover:text-white"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        );
+      })()}
     </div>
   );
 }
