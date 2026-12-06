@@ -248,14 +248,14 @@ export function StoreSubPagesPart1({
                 onSave={async () => {
                   if (isSavingAppSettings) return;
                   setIsSavingAppSettings(true);
+                  setLocalToast(null);
                   try {
-                    if (onSaveAppSettings) {
-                      const result = await onSaveAppSettings(store);
-                      if (!result.ok) {
-                        throw new Error(result.error || 'Unable to save app settings.');
-                      }
-                    } else {
-                      onPersistStore?.(store);
+                    if (!onSaveAppSettings) {
+                      throw new Error('App settings save is not connected. No changes were saved.');
+                    }
+                    const result = await onSaveAppSettings(store);
+                    if (!result.ok) {
+                      throw new Error(result.error || 'Unable to save app settings.');
                     }
                     setLocalToast('Store app settings saved.');
                     onNotify('Store app settings saved.');
@@ -1612,6 +1612,7 @@ export function StoreSubPagesPart1({
       subtitle={view.subtitle}
       onBack={onBack}
       toastMessage={localToast}
+      toastPosition={pageId === 'manage-app' ? 'top' : 'bottom'}
       onDismissToast={() => setLocalToast(null)}
     >
       {view.body}
