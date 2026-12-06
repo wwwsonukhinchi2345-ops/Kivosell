@@ -1,0 +1,77 @@
+import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, LoaderCircle, MessageSquare, RefreshCw } from 'lucide-react';
+import { getSupabaseClient } from '../../../lib/supabase';
+
+interface EnquiryItem {
+  product_name?: string;
+  quantity?: number;
+  unit_price?: number;
+  currency?: string;
+  variant_name?: string | null;
+}
+interface EnquiryRow {
+  id: string;
+  customer_name: string;
+  customer_phone: string;
+  business_name: string | null;
+  items: EnquiryItem[];
+  notes: string;
+  created_at: string;
+}
+function formatDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+}
+export function StoreEnquiriesPanel() {
+  const [rows, setRows] = useState<EnquiryRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    const supabase = await getSupabaseClient();
+    if (!supabase) {
+      setError('Supabase connection is not available. Please sign in again.');
+      setLoading(false);
+      return;
+    }
+    const { data, error: queryError } = await supabase
+      .from('store_enquiries')
+      .select('id, customer_name, customer_phone, business_name, items, notes, created_at')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (queryError) setError('Enquiries could not be loaded. Check your sign-in and try again.');
+    else setRows((data ?? []) as EnquiryRow[]);
+    setLoading(false);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#1E2D47] bg-[#101C32] p-5">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-bold text-white"><MessageSquare className="h-5 w-5 text-[#00C6E8]" /> Customer Enquiries</h2>
+          <p className="mt-1 text-sm text-[#94A3B8]">Real enquiries submitted from your published KivoSell storefront.</p>
+        </div>
+        <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#1E2D47] bg-[#0D1729] px-4 text-sm font-semibold text-white disabled:opacity-60">
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+        </button>
+      </div>
+      {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-950/20 p-4 text-sm text-amber-200"><AlertCircle className="h-4 w-4 shrink-0" />{error}</div>}
+      {loading ? <div className="flex items-center gap-2 p-8 text-sm text-[#94A3B8]"><LoaderCircle className="h-5 w-5 animate-spin" /> Loading enquiries…</div> :
+        rows.length === 0 ? <div className="rounded-2xl border border-dashed border-[#334155] bg-[#101C32] p-10 text-center"><MessageSquare className="mx-auto h-8 w-8 text-[#64748B]" /><h3 className="mt-3 font-semibold text-white">No customer enquiries yet</h3><p className="mt-1 text-sm text-[#94A3B8]">New enquiries from your published storefront will appear here.</p></div> :
+        <div className="space-y-3">{rows.map((row) => (
+          <article key={row.id} className="rounded-2xl border border-[#1E2D47] bg-[#101C32] p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div><h3 className="font-semibold text-white">{row.customer_name}</h3><p className="mt-1 text-sm text-[#00C6E8]">{row.customer_phone}</p>{row.business_name && <p className="mt-1 text-xs text-[#94A3B8]">{row.business_name}</p>}</div>
+              <span className="text-xs text-[#94A3B8]">{formatDate(row.created_at)}</span>
+            </div>
+            <div className="mt-4 space-y-2 border-t border-[#1E2D47] pt-3">
+              {(row.items ?? []).map((item, index) => <div key={index} className="flex flex-wrap justify-between gap-2 text-sm"><span className="text-[#CBD5E1]">{item.product_name || 'Product'}{item.variant_name ? ` · ${item.variant_name}` : ''} × {item.quantity ?? 1}</span><span className="text-white">{item.currency || 'INR'} {((Number(item.unit_price) || 0) * (Number(item.quantity) || 1)).toLocaleString('en-IN')}</span></div>)}
+            </div>
+            {row.notes && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-[#0D1729] p-3 text-sm text-[#CBD5E1]">Note: {row.notes}</p>}
+            <p className="mt-3 text-[11px] text-[#64748B]">Enquiry ID: {row.id.slice(0, 8).toUpperCase()}</p>
+          </article>
+        ))}</div>}
+    </section>
+  );
+}
