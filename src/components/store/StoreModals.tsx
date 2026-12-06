@@ -6,7 +6,7 @@ interface EditDomainModalProps {
   isOpen: boolean;
   initialDomain: string;
   onClose: () => void;
-  onSave: (nextDomain: string) => void;
+  onSave: (nextDomain: string) => void | Promise<void>;
 }
 
 export function EditDomainModal({
@@ -17,6 +17,7 @@ export function EditDomainModal({
 }: EditDomainModalProps) {
   const [domainInput, setDomainInput] = useState(initialDomain);
   const [error, setError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -40,19 +41,22 @@ export function EditDomainModal({
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    const cleaned = domainInput
-      .trim()
-      .toLowerCase()
-      .replace(/^https?:\/\//, '')
-      .replace(/\/.*$/, '');
-
-    if (!cleaned || !cleaned.includes('.')) {
-      setError('Enter a valid store domain (e.g. mybrand.kivosell.app).');
+    const cleaned = domainInput.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/\.kivosell\.store$/, '');
+    const validSlug = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(cleaned);
+    if (!validSlug) {
+      setError('Use only letters, numbers and hyphens for your KivoSell store name.');
       inputRef.current?.focus();
       return;
     }
-
-    onSave(cleaned);
+    setIsSaving(true);
+    setError(null);
+    try {
+      await onSave(cleaned + '.kivosell.store');
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Unable to save your store domain. Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -113,9 +117,10 @@ export function EditDomainModal({
               setDomainInput(e.target.value);
               if (error) setError(null);
             }}
-            placeholder="yourbrand.kivosell.app"
+            placeholder="yourbrand or yourbrand.kivosell.store"
             className="h-12 w-full rounded-xl border border-[#1E355E] bg-[#071021] px-4 text-sm text-white placeholder:text-slate-500 focus:border-[#00C6E8] focus:outline-none"
           />
+          <p className="mt-2 text-xs text-[#94A3B8]">Your public website will use the .kivosell.store address. Custom-domain DNS setup is managed separately.</p>
           {error && (
             <p role="alert" className="mt-2 text-xs font-medium text-rose-300">
               {error}
@@ -133,9 +138,10 @@ export function EditDomainModal({
           </button>
           <button
             type="submit"
+            disabled={isSaving}
             className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-5 text-sm font-bold text-white shadow-[0_10px_24px_-8px_rgba(0,198,232,0.55)] hover:brightness-110"
           >
-            Save Domain
+            {isSaving ? 'Saving…' : 'Save Domain'}
           </button>
         </div>
       </form>
