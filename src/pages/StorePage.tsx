@@ -179,6 +179,10 @@ export function StorePage({
                   snap.requireBuyerApproval ?? prev.requireBuyerApproval,
                 showMetalRatesOnStore:
                   snap.showMetalRatesOnStore ?? prev.showMetalRatesOnStore,
+                productOptions: Array.isArray(snap.productOptions) ? snap.productOptions : prev.productOptions,
+                customFields: Array.isArray(snap.customFields) ? snap.customFields : prev.customFields,
+                metalRates: Array.isArray(snap.metalRates) ? snap.metalRates : prev.metalRates,
+                productTypes: Array.isArray(snap.productTypes) ? snap.productTypes : prev.productTypes,
               }
             : {}),
           ...(resolvedDomain ? { domain: resolvedDomain } : {}),
@@ -277,6 +281,10 @@ export function StorePage({
     cataloguePrivacyMode: target.cataloguePrivacyMode,
     requireBuyerApproval: target.requireBuyerApproval,
     showMetalRatesOnStore: target.showMetalRatesOnStore,
+    productOptions: target.productOptions,
+    customFields: target.customFields,
+    metalRates: target.metalRates,
+    productTypes: target.productTypes,
   });
 
   const persistStoreSync = async (
