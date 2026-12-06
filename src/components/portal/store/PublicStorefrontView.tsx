@@ -43,7 +43,7 @@ interface PublicStorefrontViewProps {
   products: Product[];
   isPublished: boolean;
   onExitPreview?: () => void;
-  onSubmitEnquiry?: (enquiry: StoreEnquiryRecord) => void;
+  onSubmitEnquiry?: (enquiry: StoreEnquiryRecord & { items: EnquiryCartItem[] }) => Promise<string>;
 }
 
 interface EnquiryCartItem {
@@ -139,6 +139,7 @@ export function PublicStorefrontView({
   const [buyerNotes, setBuyerNotes] = useState('');
   const [enquirySuccessMsg, setEnquirySuccessMsg] = useState<string | null>(null);
   const [enquiryUnavailableMsg, setEnquiryUnavailableMsg] = useState<string | null>(null);
+  const [isSubmittingEnquiry, setIsSubmittingEnquiry] = useState(false);
 
   const isLight = useMemo(
     () => isLightBackground(theme.backgroundColor),
@@ -353,37 +354,29 @@ export function PublicStorefrontView({
     [cart]
   );
 
-  const handleSubmitEnquiryForm = (e: FormEvent) => {
+  const handleSubmitEnquiryForm = async (e: FormEvent) => {
     e.preventDefault();
-    if (!buyerName.trim() || !buyerPhone.trim() || cart.length === 0) return;
+    if (!buyerName.trim() || !buyerPhone.trim() || cart.length === 0 || isSubmittingEnquiry) return;
     if (!onSubmitEnquiry) {
       setEnquiryUnavailableMsg('Online enquiry submission is not active yet. Please contact this store using the phone or WhatsApp details shown on the page. Your enquiry has not been sent.');
       return;
     }
     setEnquiryUnavailableMsg(null);
-
-    const record: StoreEnquiryRecord = {
-      id: `enq-${Date.now()}`,
-      customerName: buyerName.trim(),
-      customerPhone: buyerPhone.trim(),
+    setIsSubmittingEnquiry(true);
+    const record: StoreEnquiryRecord & { items: EnquiryCartItem[] } = {
+      id: '', customerName: buyerName.trim(), customerPhone: buyerPhone.trim(),
       businessName: buyerBusiness.trim() || undefined,
-      itemsSummary: cart
-        .map((i) => `${i.name} × ${i.quantity} ${i.unit}`)
-        .join(', '),
-      totalAmount: cartTotal,
-      notes: buyerNotes.trim(),
-      createdAt: new Date().toISOString(),
+      itemsSummary: cart.map((i) => `${i.name} × ${i.quantity} ${i.unit}`).join(', '),
+      totalAmount: cartTotal, notes: buyerNotes.trim(), createdAt: new Date().toISOString(),
+      items: cart.map((item) => ({ ...item })),
     };
-
-    onSubmitEnquiry?.(record);
-    setEnquirySuccessMsg(
-      `Enquiry sent to ${profile.storeName}! Reference: #${record.id.slice(-5).toUpperCase()}.`
-    );
-    setCart([]);
-    setBuyerName('');
-    setBuyerPhone('');
-    setBuyerBusiness('');
-    setBuyerNotes('');
+    try {
+      const reference = await onSubmitEnquiry(record);
+      setEnquirySuccessMsg(`Enquiry sent to ${profile.storeName}! Reference: #${reference}.`);
+      setCart([]); setBuyerName(''); setBuyerPhone(''); setBuyerBusiness(''); setBuyerNotes('');
+    } catch (error) {
+      setEnquiryUnavailableMsg(error instanceof Error ? error.message : 'Your enquiry could not be sent. Please contact the store directly.');
+    } finally { setIsSubmittingEnquiry(false); }
   };
 
   const imageAspectClass =
@@ -1839,10 +1832,11 @@ export function PublicStorefrontView({
                   />
                   <button
                     type="submit"
+                    disabled={isSubmittingEnquiry}
                     style={getPrimaryButtonStyle()}
                     className={`min-h-[42px] w-full text-xs font-bold ${btnRadiusClass}`}
                   >
-                    Submit Storefront Enquiry
+                    {isSubmittingEnquiry ? "Sending…" : "Submit Storefront Enquiry"}
                   </button>
                 </div>
               </form>
