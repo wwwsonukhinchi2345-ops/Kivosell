@@ -138,6 +138,7 @@ export function PublicStorefrontView({
   const [buyerBusiness, setBuyerBusiness] = useState('');
   const [buyerNotes, setBuyerNotes] = useState('');
   const [enquirySuccessMsg, setEnquirySuccessMsg] = useState<string | null>(null);
+  const [enquiryUnavailableMsg, setEnquiryUnavailableMsg] = useState<string | null>(null);
 
   const isLight = useMemo(
     () => isLightBackground(theme.backgroundColor),
@@ -355,6 +356,11 @@ export function PublicStorefrontView({
   const handleSubmitEnquiryForm = (e: FormEvent) => {
     e.preventDefault();
     if (!buyerName.trim() || !buyerPhone.trim() || cart.length === 0) return;
+    if (!onSubmitEnquiry) {
+      setEnquiryUnavailableMsg('Online enquiry submission is not active yet. Please contact this store using the phone or WhatsApp details shown on the page. Your enquiry has not been sent.');
+      return;
+    }
+    setEnquiryUnavailableMsg(null);
 
     const record: StoreEnquiryRecord = {
       id: `enq-${Date.now()}`,
@@ -1774,8 +1780,13 @@ export function PublicStorefrontView({
 
                 <div className="space-y-3 border-t border-current/15 pt-3">
                   <p className="text-xs font-bold uppercase tracking-wide opacity-75">
-                    Buyer Contact Details (Demo Preview)
+                    Buyer Contact Details
                   </p>
+                  {enquiryUnavailableMsg && (
+                    <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700">
+                      {enquiryUnavailableMsg}
+                    </p>
+                  )}
                   <input
                     type="text"
                     required
@@ -1831,7 +1842,7 @@ export function PublicStorefrontView({
                     style={getPrimaryButtonStyle()}
                     className={`min-h-[42px] w-full text-xs font-bold ${btnRadiusClass}`}
                   >
-                    Submit Storefront Enquiry (Demo)
+                    Submit Storefront Enquiry
                   </button>
                 </div>
               </form>
