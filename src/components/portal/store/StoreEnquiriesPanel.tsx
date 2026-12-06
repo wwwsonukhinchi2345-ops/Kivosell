@@ -9,6 +9,13 @@ interface EnquiryItem {
   currency?: string;
   variant_name?: string | null;
 }
+interface EnquiryActivity {
+  id: string;
+  enquiry_id: string;
+  activity_type: 'note' | 'call' | 'whatsapp' | 'status_change';
+  body: string;
+  created_at: string;
+}
 interface EnquiryRow {
   id: string;
   customer_name: string;
@@ -30,6 +37,9 @@ export function StoreEnquiriesPanel() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | EnquiryRow['status']>('all');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [activities, setActivities] = useState<EnquiryActivity[]>([]);
+  const [draftNotes, setDraftNotes] = useState<Record<string, string>>({});
+  const [savingActivityId, setSavingActivityId] = useState<string | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -44,8 +54,23 @@ export function StoreEnquiriesPanel() {
       .select('id, customer_name, customer_phone, business_name, items, notes, created_at, status')
       .order('created_at', { ascending: false })
       .limit(100);
-    if (queryError) setError('Enquiries could not be loaded. Check your sign-in and try again.');
-    else setRows((data ?? []) as EnquiryRow[]);
+    if (queryError) {
+      setError('Enquiries could not be loaded. Check your sign-in and try again.');
+    } else {
+      const nextRows = (data ?? []) as EnquiryRow[];
+      setRows(nextRows);
+      if (nextRows.length) {
+        const { data: activityData, error: activityError } = await supabase
+          .from('store_enquiry_activities')
+          .select('id, enquiry_id, activity_type, body, created_at')
+          .in('enquiry_id', nextRows.map((row) => row.id))
+          .order('created_at', { ascending: false });
+        if (activityError) setError('Enquiry history could not be loaded. Refresh and try again.');
+        else setActivities((activityData ?? []) as EnquiryActivity[]);
+      } else {
+        setActivities([]);
+      }
+    }
     setLoading(false);
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -68,6 +93,29 @@ export function StoreEnquiriesPanel() {
       setRows((current) => current.map((item) => item.id === row.id ? { ...item, status } : item));
     }
     setUpdatingId(null);
+  };
+  const addActivity = async (row: EnquiryRow, activityType: 'note' | 'call' | 'whatsapp') => {
+    const body = (draftNotes[row.id] || '').trim();
+    if (!body || savingActivityId) return;
+    const supabase = await getSupabaseClient();
+    if (!supabase) {
+      setError('Supabase connection is not available. Please sign in again.');
+      return;
+    }
+    setSavingActivityId(row.id);
+    setError('');
+    const { data, error: insertError } = await supabase
+      .from('store_enquiry_activities')
+      .insert({ enquiry_id: row.id, activity_type: activityType, body })
+      .select('id, enquiry_id, activity_type, body, created_at')
+      .single();
+    if (insertError) {
+      setError('Follow-up note could not be saved. Please try again.');
+    } else {
+      setActivities((current) => [data as EnquiryActivity, ...current]);
+      setDraftNotes((current) => ({ ...current, [row.id]: '' }));
+    }
+    setSavingActivityId(null);
   };
   const filteredRows = rows.filter((row) => {
     if (statusFilter !== 'all' && row.status !== statusFilter) return false;
