@@ -554,40 +554,42 @@ export function MerchantPortalPage({
     return created;
   };
 
-  const handleUpdateCatalogue = (
+  const handleUpdateCatalogue = async (
     catalogueId: string,
     updater: (cat: Catalogue) => Catalogue
   ) => {
     const previous = catalogues.find((cat) => cat.id === catalogueId);
-    if (!previous) return;
+    if (!previous) {
+      setToastMessage('Catalogue not found. No changes were saved.');
+      return;
+    }
     const nextCat = updater(previous);
 
-    setCatalogues((prev) =>
-      prev.map((cat) => (cat.id === catalogueId ? nextCat : cat))
-    );
-
     if (isSupabaseAuthenticated) {
-      if (nextCat.labelIds !== previous.labelIds) {
-        saveUiCatalogueLabelsForId(catalogueId, nextCat.labelIds ?? []);
-      }
       if (
         nextCat.name.trim() &&
         nextCat.name.trim() !== previous.name.trim()
       ) {
-        void updateMerchantCatalogueTitle(catalogueId, nextCat.name.trim()).then(
-          (res) => {
-            if (!res.ok) {
-              setToastMessage(
-                res.error || 'Could not update catalogue title in Supabase.'
-              );
-              setCatalogues((prev) =>
-                prev.map((cat) => (cat.id === catalogueId ? previous : cat))
-              );
-            }
-          }
+        const res = await updateMerchantCatalogueTitle(
+          catalogueId,
+          nextCat.name.trim()
         );
+        if (!res.ok) {
+          setToastMessage(
+            res.error || 'Could not update catalogue title in Supabase.'
+          );
+          return;
+        }
+      }
+      if (nextCat.labelIds !== previous.labelIds) {
+        saveUiCatalogueLabelsForId(catalogueId, nextCat.labelIds ?? []);
       }
     }
+
+    setCatalogues((prev) =>
+      prev.map((cat) => (cat.id === catalogueId ? nextCat : cat))
+    );
+    setToastMessage(`Catalogue "${nextCat.name}" updated successfully.`);
   };
 
   const handleDuplicateCatalogue = async (
