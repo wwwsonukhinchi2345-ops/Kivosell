@@ -461,7 +461,7 @@ export function StorePage({
               setHasManualPublishChange(true);
               onSyncPublishedCatalogues?.(target.publishedCatalogueIds);
             }
-            void persistStoreSync(target, options);
+            return persistStoreSync(target, options);
           }}
           onSaveAppSettings={(nextStore) => persistStoreSync(nextStore)}
           onAddCustomer={async (input) => {
@@ -504,7 +504,7 @@ export function StorePage({
           if (patch) {
             onUpdateCompanyDetails({ ...companyDetails, gstin: target.gstin });
           }
-          void persistStoreSync(target, { companyPatch: patch });
+          return persistStoreSync(target, { companyPatch: patch });
         }}
         onBack={() => setActiveSubPage(null)}
         onNotify={(msg) => setToastMessage(msg)}
