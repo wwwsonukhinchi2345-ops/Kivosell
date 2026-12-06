@@ -677,7 +677,7 @@ export default function App() {
   // Root app hosts (kivosell.store / www.kivosell.store) keep the normal app flow.
   if (typeof window !== 'undefined') {
     const hostname = window.location.hostname.toLowerCase();
-    const storeHostMatch = hostname.match(/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\\.kivosell\\.store$/);
+    const storeHostMatch = hostname.match(/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.kivosell\.store$/);
     if (storeHostMatch && storeHostMatch[1] !== 'www') {
       return <PublicStorefrontPage slug={storeHostMatch[1]} />;
     }
