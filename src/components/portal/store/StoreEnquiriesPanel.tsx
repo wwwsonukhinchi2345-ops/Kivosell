@@ -115,6 +115,27 @@ export function StoreEnquiriesPanel() {
               {(row.items ?? []).map((item, index) => <div key={index} className="flex flex-wrap justify-between gap-2 text-sm"><span className="text-[#CBD5E1]">{item.product_name || 'Product'}{item.variant_name ? ` · ${item.variant_name}` : ''} × {item.quantity ?? 1}</span><span className="text-white">{item.currency || 'INR'} {((Number(item.unit_price) || 0) * (Number(item.quantity) || 1)).toLocaleString('en-IN')}</span></div>)}
             </div>
             {row.notes && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-[#0D1729] p-3 text-sm text-[#CBD5E1]">Note: {row.notes}</p>}
+            <div className="mt-4 border-t border-[#1E2D47] pt-3">
+              <h4 className="text-xs font-bold uppercase tracking-wide text-[#94A3B8]">Follow-up History</h4>
+              <div className="mt-2 space-y-2">
+                {activities.filter((activity) => activity.enquiry_id === row.id).map((activity) => (
+                  <div key={activity.id} className="rounded-lg bg-[#0D1729] px-3 py-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold capitalize text-[#00C6E8]">{activity.activity_type.replace("_", " ")}</span>
+                      <span className="text-[11px] text-[#64748B]">{formatDate(activity.created_at)}</span>
+                    </div>
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-[#CBD5E1]">{activity.body}</p>
+                  </div>
+                ))}
+                {activities.every((activity) => activity.enquiry_id !== row.id) && <p className="text-xs text-[#64748B]">No follow-up recorded yet.</p>}
+              </div>
+              <textarea value={draftNotes[row.id] || ""} onChange={(event) => setDraftNotes((current) => ({ ...current, [row.id]: event.target.value }))} placeholder="Write call summary, WhatsApp update or follow-up note..." rows={2} className="mt-3 w-full rounded-xl border border-[#1E2D47] bg-[#0D1729] p-3 text-sm text-white outline-none placeholder:text-[#64748B] focus:border-[#00C6E8]" />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" disabled={!draftNotes[row.id]?.trim() || savingActivityId === row.id} onClick={() => void addActivity(row, "note")} className="rounded-lg border border-[#1E2D47] bg-[#0D1729] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Save Note</button>
+                <button type="button" disabled={!draftNotes[row.id]?.trim() || savingActivityId === row.id} onClick={() => void addActivity(row, "call")} className="rounded-lg border border-[#1E2D47] bg-[#0D1729] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Log Call</button>
+                <button type="button" disabled={!draftNotes[row.id]?.trim() || savingActivityId === row.id} onClick={() => void addActivity(row, "whatsapp")} className="rounded-lg border border-[#1E2D47] bg-[#0D1729] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Log WhatsApp</button>
+              </div>
+            </div>
             <p className="mt-3 text-[11px] text-[#64748B]">Enquiry ID: {row.id.slice(0, 8).toUpperCase()}</p>
           </article>
         ))}</div>}
