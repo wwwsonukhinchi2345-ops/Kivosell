@@ -21,6 +21,7 @@ import { MerchantPortalPage } from './pages/MerchantPortalPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { OtpVerificationPage } from './pages/OtpVerificationPage';
 import { PublicCataloguePage } from './pages/PublicCataloguePage';
+import { PublicStorefrontPage } from './pages/PublicStorefrontPage';
 import { PublicPaymentCheckoutPage } from './pages/PublicPaymentCheckoutPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { SignupPage } from './pages/SignupPage';
@@ -671,6 +672,16 @@ export default function App() {
       setAuthSheetMode('signup');
     }
   };
+
+  // Resolve customer storefronts from their KivoSell subdomain.
+  // Root app hosts (kivosell.store / www.kivosell.store) keep the normal app flow.
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname.toLowerCase();
+    const storeHostMatch = hostname.match(/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\\.kivosell\\.store$/);
+    if (storeHostMatch && storeHostMatch[1] !== 'www') {
+      return <PublicStorefrontPage slug={storeHostMatch[1]} />;
+    }
+  }
 
   if (publicPayCode) {
     return (
