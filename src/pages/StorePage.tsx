@@ -499,6 +499,42 @@ export function StorePage({
 
             return { ok: true };
           }}
+          onSaveDesignSettings={async (nextStore) => {
+            if (!hasRemoteSession && !isSupabaseAuthenticated) {
+              return {
+                ok: false,
+                error: 'Sign in to your Supabase workspace before saving Themes or Site Menu settings.',
+              };
+            }
+
+            const saveResult = await persistStoreSync(nextStore);
+            if (!saveResult.ok) return saveResult;
+
+            const verification = await fetchOwnStoreSyncState();
+            if (!verification.ok) {
+              return {
+                ok: false,
+                error: verification.error || 'Design settings were submitted but could not be verified in Supabase.',
+              };
+            }
+
+            const saved = verification.storeAppSnapshot;
+            const matches =
+              saved?.selectedThemeId === nextStore.selectedThemeId &&
+              saved?.accentColor === nextStore.accentColor &&
+              saved?.headerStyle === nextStore.headerStyle &&
+              saved?.showStoreBanner === nextStore.showStoreBanner &&
+              JSON.stringify(saved?.siteMenuItems ?? []) === JSON.stringify(nextStore.siteMenuItems);
+
+            if (!matches) {
+              return {
+                ok: false,
+                error: 'Supabase did not return the latest Theme or Site Menu settings. Please try again.',
+              };
+            }
+
+            return { ok: true };
+          }}
           onAddCustomer={async (input) => {
             if (!hasRemoteSession && !isSupabaseAuthenticated) {
               return {
