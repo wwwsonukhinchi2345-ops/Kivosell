@@ -61,6 +61,10 @@ export interface StoreAppRemoteSnapshot {
   cataloguePrivacyMode?: StoreState['cataloguePrivacyMode'];
   requireBuyerApproval?: boolean;
   showMetalRatesOnStore?: boolean;
+  productOptions?: StoreState['productOptions'];
+  customFields?: StoreState['customFields'];
+  metalRates?: StoreState['metalRates'];
+  productTypes?: StoreState['productTypes'];
   generalSettings?: Record<string, unknown>;
 }
 
