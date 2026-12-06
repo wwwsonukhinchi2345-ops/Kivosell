@@ -463,13 +463,41 @@ export function StorePage({
           onUpdateCompanyDetails={onUpdateCompanyDetails}
           onUploadLogoFile={handleUploadStoreLogo}
           onSaveBasicDetails={handleSaveBasicDetails}
-          onPersistStore={(nextStore, options) => {
+          onPersistStore={async (nextStore, options) => {
             const target = nextStore ?? store;
+            if (!hasRemoteSession && !isSupabaseAuthenticated) {
+              return {
+                ok: false,
+                error: 'Sign in to your Supabase workspace before saving Store content settings.',
+              };
+            }
             if (options?.syncCatalogues) {
               setHasManualPublishChange(true);
               onSyncPublishedCatalogues?.(target.publishedCatalogueIds);
             }
-            return persistStoreSync(target, options);
+            const saved = await persistStoreSync(target, options);
+            if (!saved.ok) return saved;
+
+            const verification = await fetchOwnStoreSyncState();
+            if (!verification.ok) {
+              return {
+                ok: false,
+                error: verification.error || 'Store settings were saved but could not be verified in Supabase.',
+              };
+            }
+            const remote = verification.storeAppSnapshot;
+            const expected = toStoreAppSnapshot(target);
+            const matches = Boolean(remote) && Object.entries(expected).every(
+              ([key, value]) =>
+                JSON.stringify(remote?.[key as keyof StoreAppRemoteSnapshot]) === JSON.stringify(value)
+            );
+            if (!matches) {
+              return {
+                ok: false,
+                error: 'Supabase did not return the latest Store content settings. Please try saving again.',
+              };
+            }
+            return { ok: true };
           }}
           onSaveAppSettings={async (nextStore) => {
             if (!hasRemoteSession && !isSupabaseAuthenticated) {
