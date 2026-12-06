@@ -75,6 +75,7 @@ import {
   deleteMerchantCatalogues,
   fetchMerchantCatalogues,
   saveUiCatalogueLabelsForId,
+  setMerchantCataloguePublished,
 } from '../services/supabaseCataloguesService';
 import {
   acceptTeamInviteViaFunction,
@@ -828,13 +829,10 @@ export function DashboardPage({
 
   const handleSyncPublishedFromStore = async (publishedIds: string[]) => {
     const publishedSet = new Set(publishedIds);
-    const toPublish = catalogues
-      .filter((c) => publishedSet.has(c.id))
-      .map((c) => c.id);
-    const toUnpublish = catalogues
-      .filter((c) => !publishedSet.has(c.id) && c.isPublishedToHomepage)
-      .map((c) => c.id);
 
+    // Update the local view immediately, then persist the same selection to
+    // the active backend. Previously the Supabase-authenticated branch skipped
+    // the catalogue-row updates entirely, so the UI reverted after refresh.
     setCatalogues((prev) => {
       const next = prev.map((cat) => ({
         ...cat,
@@ -844,13 +842,43 @@ export function DashboardPage({
       return next;
     });
 
-    if (!authUser?.id) {
-      if (toPublish.length > 0) {
-        bulkPublishCatalogues(merchantBusinessId, toPublish, true).catch(() => {});
+    if (authUser?.id) {
+      const results = await Promise.all(
+        catalogues.map((catalogue) =>
+          setMerchantCataloguePublished(
+            catalogue.id,
+            publishedSet.has(catalogue.id)
+          )
+        )
+      );
+      const failed = results.find((result) => !result.ok);
+      if (failed) {
+        setNoticeMessage(
+          failed.error || 'Unable to save published catalogues to Supabase.'
+        );
+        await reloadSupabaseCatalogues();
+        return;
       }
-      if (toUnpublish.length > 0) {
-        bulkPublishCatalogues(merchantBusinessId, toUnpublish, false).catch(() => {});
-      }
+
+      await reloadSupabaseCatalogues();
+      setNoticeMessage(
+        `${publishedSet.size} catalogue${publishedSet.size === 1 ? '' : 's'} published to store.`
+      );
+      return;
+    }
+
+    const toPublish = catalogues
+      .filter((c) => publishedSet.has(c.id))
+      .map((c) => c.id);
+    const toUnpublish = catalogues
+      .filter((c) => !publishedSet.has(c.id) && c.isPublishedToHomepage)
+      .map((c) => c.id);
+
+    if (toPublish.length > 0) {
+      bulkPublishCatalogues(merchantBusinessId, toPublish, true).catch(() => {});
+    }
+    if (toUnpublish.length > 0) {
+      bulkPublishCatalogues(merchantBusinessId, toUnpublish, false).catch(() => {});
     }
   };
 
