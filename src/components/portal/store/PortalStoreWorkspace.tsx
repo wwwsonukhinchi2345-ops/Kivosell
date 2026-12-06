@@ -51,6 +51,7 @@ import {
   StoreMenuBuilderPanel,
 } from './StoreNavigationFooterPanel';
 import { StoreOverviewPanel } from './StoreOverviewPanel';
+import { StoreEnquiriesPanel } from './StoreEnquiriesPanel';
 import {
   StorePagesPanel,
   StoreSeoPanel,
@@ -78,6 +79,10 @@ interface PortalStoreWorkspaceProps {
 }
 
 const SECTION_META: Record<string, { title: string; subtitle: string }> = {
+  'store-enquiries': {
+    title: 'Customer Enquiries',
+    subtitle: 'Review real buyer enquiries submitted from your published storefront.',
+  },
   'store-overview': {
     title: 'Store Overview',
     subtitle:
@@ -679,7 +684,9 @@ export function PortalStoreWorkspace({
       </div>
 
       {/* Active Store Management Sub-Workspace */}
-      {activeSubNavId === 'store-overview' ? (
+      {activeSubNavId === 'store-enquiries' ? (
+        <StoreEnquiriesPanel />
+      ) : activeSubNavId === 'store-overview' ? (
         <StoreOverviewPanel
           config={draftConfig}
           publicationStatus={persistedState.publicationStatus}
