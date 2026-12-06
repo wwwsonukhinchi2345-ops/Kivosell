@@ -385,26 +385,30 @@ export function StorePage({
       .replace(/^-|-$/g, '') || 'your-store';
   const storeAppUrl = `https://app.kivosell.app/${appSlug}`;
 
-  const handleShareLink = (url: string, label: string) => {
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      navigator
-        .share({
+  const handleShareLink = async (url: string, label: string) => {
+    if (typeof navigator === 'undefined') return;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
           title: companyDetails.companyName.trim() || 'KivoSell Store',
           url,
-        })
-        .catch(() => {
-          if (navigator.clipboard) {
-            navigator.clipboard.writeText(url).catch(() => {});
-          }
-          setToastMessage(`${label} copied to clipboard.`);
         });
-      return;
+        return;
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') return;
+      }
     }
 
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(url).catch(() => {});
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard access is unavailable in this browser.');
+      }
+      await navigator.clipboard.writeText(url);
+      setToastMessage(`${label} copied to clipboard.`);
+    } catch {
+      setToastMessage(`Unable to copy automatically. Copy this link manually: ${url}`);
     }
-    setToastMessage(`${label} copied to clipboard.`);
   };
 
   if (activeSubPage !== null) {
