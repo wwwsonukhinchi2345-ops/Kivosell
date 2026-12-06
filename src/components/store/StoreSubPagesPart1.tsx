@@ -174,7 +174,7 @@ export function StoreSubPagesPart1({
     persistOptions?: { syncCatalogues?: boolean; syncFrontPage?: boolean }
   ) => {
     try {
-      const result = await onPersistStore?.(store, persistOptions);
+      const result = await onPersistStore?.(undefined, persistOptions);
       if (result && !result.ok) {
         const errorMessage = result.error || 'Unable to save changes.';
         setLocalToast(errorMessage);
