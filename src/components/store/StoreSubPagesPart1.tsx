@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CatalogueSettingsData } from '../../services/catalogueSettingsService';
 import type { CatalogueItem } from '../../types/dashboard';
 import type { CompanyDetailsData } from '../../types/settings';
-import type { StoreState, StoreSubPageId } from '../../types/store';
+import type { StoreCustomer, StoreState, StoreSubPageId } from '../../types/store';
 import { KivoSellLogo } from '../brand/KivoSellLogo';
 import {
   SettingsSaveFooter,
@@ -53,6 +53,15 @@ interface StoreSubPagesPart1Props {
     nextStore?: StoreState,
     options?: { syncCatalogues?: boolean; syncFrontPage?: boolean }
   ) => void;
+  onAddCustomer?: (input: Omit<StoreCustomer, 'id'>) => Promise<{
+    ok: boolean;
+    customer?: StoreCustomer;
+    error?: string;
+  }>;
+  onDeleteCustomer?: (customerId: string) => Promise<{
+    ok: boolean;
+    error?: string;
+  }>;
   onBack: () => void;
   onNotify: (msg: string) => void;
 }
@@ -104,6 +113,8 @@ export function StoreSubPagesPart1({
   onUploadLogoFile,
   onSaveBasicDetails,
   onPersistStore,
+  onAddCustomer,
+  onDeleteCustomer,
   onBack,
   onNotify,
 }: StoreSubPagesPart1Props) {
@@ -261,14 +272,22 @@ export function StoreSubPagesPart1({
                         </div>
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={async () => {
+                            if (onDeleteCustomer) {
+                              const result = await onDeleteCustomer(cust.id);
+                              if (!result.ok) {
+                                setLocalToast(result.error || 'Unable to remove customer.');
+                                return;
+                              }
+                            }
                             onUpdateStore((prev) => ({
                               ...prev,
                               customers: prev.customers.filter(
                                 (c) => c.id !== cust.id
                               ),
                             }));
-                            notifySaved(`Removed ${cust.name}.`);
+                            setLocalToast(`Removed ${cust.name}.`);
+                            onNotify(`Removed ${cust.name}.`);
                           }}
                           aria-label={`Remove ${cust.name}`}
                           className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#1B2E52] bg-[#081020] text-[#94A3B8] hover:text-rose-300"
@@ -313,26 +332,41 @@ export function StoreSubPagesPart1({
                 <div className="mt-4 flex justify-end">
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (!custName.trim() || !custPhone.trim()) {
                         setLocalToast('Enter customer name and phone number.');
                         return;
                       }
-                      onUpdateStore((prev) => ({
-                        ...prev,
-                        customers: [
-                          ...prev.customers,
-                          {
-                            id: `cust-${Date.now()}`,
-                            name: custName.trim(),
-                            phone: custPhone.trim(),
-                            group: custGroup,
-                          },
-                        ],
-                      }));
+
+                      const input = {
+                        name: custName.trim(),
+                        phone: custPhone.trim(),
+                        group: custGroup,
+                      };
+                      if (onAddCustomer) {
+                        const result = await onAddCustomer(input);
+                        if (!result.ok || !result.customer) {
+                          setLocalToast(result.error || 'Unable to add customer.');
+                          return;
+                        }
+                        onUpdateStore((prev) => ({
+                          ...prev,
+                          customers: [result.customer!, ...prev.customers],
+                        }));
+                      } else {
+                        onUpdateStore((prev) => ({
+                          ...prev,
+                          customers: [
+                            ...prev.customers,
+                            { id: `cust-${Date.now()}`, ...input },
+                          ],
+                        }));
+                      }
+
                       setCustName('');
                       setCustPhone('');
-                      notifySaved('Customer added.');
+                      setLocalToast('Customer added.');
+                      onNotify('Customer added.');
                     }}
                     className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-sm font-bold text-white"
                   >
