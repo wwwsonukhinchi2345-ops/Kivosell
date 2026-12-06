@@ -57,15 +57,14 @@ export function PublicStorefrontPage({ slug }: PublicStorefrontPageProps) {
       }
 
       const companyId = result.data.company_id;
-      const [catalogueResult, productResult] = await Promise.all([
-        supabase.from('catalogues').select('id, user_id, company_id, title, created_at, updated_at, is_published')
-          .eq('company_id', companyId).eq('is_published', true).order('created_at', { ascending: false }),
-        supabase.from('products').select('id, user_id, product_name, description, sku, price, currency, image_path, image_url, created_at, updated_at')
-          .order('created_at', { ascending: false }),
-      ]);
+      const catalogueResult = await supabase.from('catalogues')
+        .select('id, user_id, company_id, title, created_at, updated_at, is_published')
+        .eq('company_id', companyId)
+        .eq('is_published', true)
+        .order('created_at', { ascending: false });
       if (cancelled) return;
-      if (catalogueResult.error || productResult.error) {
-        setError('Store products are temporarily unavailable. Please try again later.');
+      if (catalogueResult.error) {
+        setError('Store catalogues are temporarily unavailable. Please try again later.');
         setLoading(false);
         return;
       }
@@ -75,7 +74,8 @@ export function PublicStorefrontPage({ slug }: PublicStorefrontPageProps) {
       let links: Array<{ catalogue_id: string | number; product_id: string | number }> = [];
       if (catalogueIds.length) {
         const linkResult = await supabase.from('catalogue_products')
-          .select('catalogue_id, product_id').in('catalogue_id', catalogueIds);
+          .select('catalogue_id, product_id')
+          .in('catalogue_id', catalogueIds);
         if (cancelled) return;
         if (linkResult.error) {
           setError('Store products are temporarily unavailable. Please try again later.');
@@ -83,6 +83,23 @@ export function PublicStorefrontPage({ slug }: PublicStorefrontPageProps) {
           return;
         }
         links = linkResult.data ?? [];
+      }
+
+      // Fetch only products linked to this merchant's published catalogues.
+      // The public RLS policy also permits products from other published stores,
+      // so an unfiltered products query would unnecessarily expose their rows.
+      const linkedProductIds = [...new Set(links.map((link) => String(link.product_id)))];
+      const productResult = linkedProductIds.length
+        ? await supabase.from('products')
+            .select('id, user_id, product_name, description, sku, price, currency, image_path, image_url, created_at, updated_at')
+            .in('id', linkedProductIds)
+            .order('created_at', { ascending: false })
+        : { data: [], error: null };
+      if (cancelled) return;
+      if (productResult.error) {
+        setError('Store products are temporarily unavailable. Please try again later.');
+        setLoading(false);
+        return;
       }
 
       const productRows = productResult.data ?? [];
