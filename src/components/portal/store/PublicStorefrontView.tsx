@@ -658,10 +658,10 @@ export function PublicStorefrontView({
                 : 'bg-amber-500/20 text-amber-300 border border-amber-500/35'
             }`}
           >
-            {isPublished ? 'Published Preview' : 'Draft Store Preview'}
+            {isPublished ? 'Published Preview · Not Live' : 'Draft Store Preview'}
           </span>
           <span className="truncate text-slate-300">
-            Customer-facing store preview ({`https://${domain.storeSlug}.kivosell.store`}) · Local browser preview only
+            Store preview ({`https://${domain.storeSlug}.kivosell.store`}) · Local browser only; customers cannot access this URL yet
           </span>
         </div>
 
