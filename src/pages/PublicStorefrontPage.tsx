@@ -60,8 +60,8 @@ export function PublicStorefrontPage({ slug }: PublicStorefrontPageProps) {
       const [catalogueResult, productResult] = await Promise.all([
         supabase.from('catalogues').select('id, user_id, company_id, title, created_at, updated_at, is_published')
           .eq('company_id', companyId).eq('is_published', true).order('created_at', { ascending: false }),
-        supabase.from('products').select('id, user_id, company_id, product_name, description, sku, price, currency, image_path, image_url, created_at, updated_at')
-          .eq('company_id', companyId).order('created_at', { ascending: false }),
+        supabase.from('products').select('id, user_id, product_name, description, sku, price, currency, image_path, image_url, created_at, updated_at')
+          .order('created_at', { ascending: false }),
       ]);
       if (cancelled) return;
       if (catalogueResult.error || productResult.error) {
