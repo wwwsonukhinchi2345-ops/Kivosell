@@ -403,8 +403,12 @@ export function PortalStoreWorkspace({
         lastSavedAt: nowIso,
         lastPublishedAt: nextState.lastPublishedAt,
       },
+      // Saving draft edits must not silently replace the customer-facing
+      // published snapshot. Only the explicit Publish action updates it.
       publicStorefrontPatch: buildPublicStorefrontPatchFromConfig(
-        normalizedConfig,
+        nextState.publicationStatus === 'published' && nextState.publishedConfig
+          ? nextState.publishedConfig
+          : normalizedConfig,
         nextState.publicationStatus
       ),
     });
