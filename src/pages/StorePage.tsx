@@ -463,6 +463,7 @@ export function StorePage({
             }
             void persistStoreSync(target, options);
           }}
+          onSaveAppSettings={(nextStore) => persistStoreSync(nextStore)}
           onAddCustomer={async (input) => {
             if (!hasRemoteSession && !isSupabaseAuthenticated) {
               return {
