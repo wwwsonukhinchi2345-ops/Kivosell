@@ -463,7 +463,42 @@ export function StorePage({
             }
             return persistStoreSync(target, options);
           }}
-          onSaveAppSettings={(nextStore) => persistStoreSync(nextStore)}
+          onSaveAppSettings={async (nextStore) => {
+            if (!hasRemoteSession && !isSupabaseAuthenticated) {
+              return {
+                ok: false,
+                error: 'Sign in to your Supabase workspace before saving Store App settings.',
+              };
+            }
+
+            const saveResult = await persistStoreSync(nextStore);
+            if (!saveResult.ok) return saveResult;
+
+            // Read the values back from Supabase before showing a Saved confirmation.
+            const verification = await fetchOwnStoreSyncState();
+            if (!verification.ok) {
+              return {
+                ok: false,
+                error: verification.error || 'Settings were submitted but could not be verified in Supabase.',
+              };
+            }
+
+            const savedApp = verification.storeAppSnapshot;
+            const matches =
+              savedApp?.appName === nextStore.appName &&
+              savedApp?.appEnabled === nextStore.appEnabled &&
+              savedApp?.appInstallBanner === nextStore.appInstallBanner &&
+              savedApp?.appPushAlerts === nextStore.appPushAlerts;
+
+            if (!matches) {
+              return {
+                ok: false,
+                error: 'Supabase did not return the latest App settings. Please try Save Changes again.',
+              };
+            }
+
+            return { ok: true };
+          }}
           onAddCustomer={async (input) => {
             if (!hasRemoteSession && !isSupabaseAuthenticated) {
               return {
