@@ -127,10 +127,13 @@ export function StorePage({
       const snap = syncRes.storeAppSnapshot;
       const remotePubSlug = syncRes.publicStorefront?.public_slug?.trim();
       const companyDomain = syncRes.company?.domain?.trim();
-      const normalizedCompanyDomain = companyDomain?.replace(/\\.kivosell\\.app$/i, '.kivosell.store');
-      const resolvedDomain = remotePubSlug
-        ? `${remotePubSlug}.kivosell.store`
-        : normalizedCompanyDomain || undefined;
+      // Older records may contain a bare slug, a legacy .kivosell.app host,
+      // or an incomplete `name.kivosell` value. Always resolve to the
+      // canonical KivoSell storefront host instead of sharing a broken URL.
+      const domainSource = remotePubSlug || companyDomain;
+      const resolvedDomain = domainSource
+        ? `${normalizePublicSlugFromDomainOrSlug(domainSource)}.kivosell.store`
+        : undefined;
 
       setStore((prev) => {
         const next: StoreState = {
