@@ -43,7 +43,8 @@ interface PublicStorefrontViewProps {
   products: Product[];
   isPublished: boolean;
   onExitPreview?: () => void;
-  onSubmitEnquiry?: (enquiry: StoreEnquiryRecord & { items: EnquiryCartItem[] }) => Promise<string>;
+  onSubmitEnquiry?: (enquiry: StoreEnquiryRecord) => void;
+  onSubmitPublicEnquiry?: (enquiry: StoreEnquiryRecord & { items: EnquiryCartItem[] }) => Promise<string>;
 }
 
 interface EnquiryCartItem {
@@ -120,6 +121,7 @@ export function PublicStorefrontView({
   isPublished,
   onExitPreview,
   onSubmitEnquiry,
+  onSubmitPublicEnquiry,
 }: PublicStorefrontViewProps) {
   const { profile, domain, theme, homepageSections, catalogueDisplay, productDisplay, navigationMenu, footer, pages } = config;
 
@@ -357,7 +359,7 @@ export function PublicStorefrontView({
   const handleSubmitEnquiryForm = async (e: FormEvent) => {
     e.preventDefault();
     if (!buyerName.trim() || !buyerPhone.trim() || cart.length === 0 || isSubmittingEnquiry) return;
-    if (!onSubmitEnquiry) {
+    if (!onSubmitEnquiry && !onSubmitPublicEnquiry) {
       setEnquiryUnavailableMsg('Online enquiry submission is not active yet. Please contact this store using the phone or WhatsApp details shown on the page. Your enquiry has not been sent.');
       return;
     }
@@ -371,8 +373,13 @@ export function PublicStorefrontView({
       items: cart.map((item) => ({ ...item })),
     };
     try {
-      const reference = await onSubmitEnquiry(record);
-      setEnquirySuccessMsg(`Enquiry sent to ${profile.storeName}! Reference: #${reference}.`);
+      if (onSubmitPublicEnquiry) {
+        const reference = await onSubmitPublicEnquiry(record);
+        setEnquirySuccessMsg(`Enquiry sent to ${profile.storeName}! Reference: #${reference}.`);
+      } else if (onSubmitEnquiry) {
+        onSubmitEnquiry(record);
+        setEnquirySuccessMsg('Demo enquiry recorded in the Store Builder preview. It was not sent to a customer-facing store.');
+      }
       setCart([]); setBuyerName(''); setBuyerPhone(''); setBuyerBusiness(''); setBuyerNotes('');
     } catch (error) {
       setEnquiryUnavailableMsg(error instanceof Error ? error.message : 'Your enquiry could not be sent. Please contact the store directly.');
