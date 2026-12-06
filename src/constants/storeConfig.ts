@@ -218,7 +218,7 @@ export function createInitialStoreState(
       .replace(/^-|-$/g, '') || 'your-store';
 
   return {
-    domain: existingDomain?.trim() || `${slug}.kivosell.store`,
+    domain: (existingDomain?.trim() || `${slug}.kivosell.store`).replace(/\.kivosell\.app$/i, '.kivosell.store'),
     publishedCatalogueIds: [],
     appEnabled: true,
     appName: companyName.trim() || 'KivoSell Store',
