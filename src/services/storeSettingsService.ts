@@ -26,6 +26,7 @@ export interface PublicStorefrontSettingsRow {
   store_description: string | null;
   seo_title: string | null;
   seo_description: string | null;
+  published_config?: Record<string, unknown> | null;
   created_at?: string | null;
   updated_at?: string | null;
 }
@@ -89,6 +90,7 @@ export interface SaveStoreSyncInput {
     store_description?: string;
     seo_title?: string;
     seo_description?: string;
+    published_config?: Record<string, unknown> | null;
   };
   companyPatch?: CompanyEditablePatch;
 }
@@ -121,6 +123,80 @@ export function normalizePublicSlugFromDomainOrSlug(
     ? withoutProtocol.slice(0, -'.kivosell.store'.length)
     : withoutProtocol.split('.')[0] || withoutProtocol;
   return sanitizeStoreSlug(basePart || fallbackName || 'my-kivosell-store');
+}
+
+/**
+ * Strict public allowlist. The complete StoreBuilderConfig is private and must
+ * never be copied into the anonymously readable storefront table.
+ */
+export function buildSafePublishedStorefrontConfig(config: StoreBuilderConfig): Record<string, unknown> {
+  const p = config.profile;
+  const links = (value: StoreBuilderConfig['profile']['socialLinks']) => ({
+    instagram: value.instagram, facebook: value.facebook, youtube: value.youtube,
+    linkedin: value.linkedin, website: value.website,
+  });
+  return {
+    profile: {
+      storeName: p.storeName, businessName: p.businessName,
+      storeLogoUrl: p.storeLogoUrl, storeBannerUrl: p.storeBannerUrl,
+      businessDescription: p.businessDescription, contactPhone: p.contactPhone,
+      whatsappNumber: p.whatsappNumber, businessEmail: p.businessEmail,
+      businessAddress: p.businessAddress, city: p.city, state: p.state,
+      postalCode: p.postalCode, socialLinks: links(p.socialLinks),
+    },
+    domain: { storeSlug: sanitizeStoreSlug(config.domain.storeSlug) },
+    theme: {
+      themeId: config.theme.themeId, primaryColor: config.theme.primaryColor,
+      secondaryColor: config.theme.secondaryColor, backgroundColor: config.theme.backgroundColor,
+      textColor: config.theme.textColor, buttonStyle: config.theme.buttonStyle,
+      borderRadius: config.theme.borderRadius, fontFamily: config.theme.fontFamily,
+      headerStyle: config.theme.headerStyle, productCardStyle: config.theme.productCardStyle,
+    },
+    homepageSections: config.homepageSections.map((x) => ({
+      id: x.id, type: x.type, label: x.label, enabled: x.enabled,
+      isRequired: x.isRequired, heading: x.heading, subheading: x.subheading,
+      description: x.description, imageUrl: x.imageUrl, ctaLabel: x.ctaLabel,
+      ctaTarget: x.ctaTarget, badgeText: x.badgeText, highlights: x.highlights,
+    })),
+    catalogueDisplay: {
+      layout: config.catalogueDisplay.layout, columns: config.catalogueDisplay.columns,
+      showProductCount: config.catalogueDisplay.showProductCount,
+      cardStyle: config.catalogueDisplay.cardStyle,
+      hiddenCatalogueIds: [...config.catalogueDisplay.hiddenCatalogueIds],
+      featuredCatalogueIds: [...config.catalogueDisplay.featuredCatalogueIds],
+      catalogueOrderIds: [...config.catalogueDisplay.catalogueOrderIds],
+    },
+    productDisplay: {
+      layout: config.productDisplay.layout, productsPerRow: config.productDisplay.productsPerRow,
+      imageRatio: config.productDisplay.imageRatio, showPrice: config.productDisplay.showPrice,
+      showDescription: config.productDisplay.showDescription, showSku: config.productDisplay.showSku,
+      cardStyle: config.productDisplay.cardStyle,
+      featuredProductIds: [...config.productDisplay.featuredProductIds],
+      newArrivalProductIds: [...config.productDisplay.newArrivalProductIds],
+      bestSellerProductIds: [...config.productDisplay.bestSellerProductIds],
+    },
+    navigationMenu: config.navigationMenu.map((x) => ({
+      id: x.id, label: x.label, linkType: x.linkType, target: x.target,
+      enabled: x.enabled, openInNewTab: x.openInNewTab,
+    })),
+    footer: {
+      logoUrl: config.footer.logoUrl, businessDescription: config.footer.businessDescription,
+      contactPhone: config.footer.contactPhone, email: config.footer.email,
+      address: config.footer.address, socialLinks: links(config.footer.socialLinks),
+      quickLinks: config.footer.quickLinks.map((x) => ({ id: x.id, label: x.label, target: x.target })),
+      copyrightText: config.footer.copyrightText, backgroundColor: config.footer.backgroundColor,
+      textColor: config.footer.textColor,
+    },
+    pages: config.pages.filter((x) => x.isPublished).map((x) => ({
+      id: x.id, title: x.title, slug: x.slug, content: x.content,
+      isPublished: true, isDefault: x.isDefault, isDraftPlaceholder: false, updatedAt: x.updatedAt,
+    })),
+    seo: {
+      seoTitle: config.seo.seoTitle, metaDescription: config.seo.metaDescription,
+      keywords: config.seo.keywords, socialSharingImageUrl: config.seo.socialSharingImageUrl,
+      storeSlug: sanitizeStoreSlug(config.seo.storeSlug), allowIndexing: config.seo.allowIndexing,
+    },
+  };
 }
 
 export function buildPublicStorefrontPatchFromConfig(
@@ -342,7 +418,7 @@ export async function fetchOwnStoreSyncState(): Promise<FetchStoreSyncResult> {
   let publicStoreQuery = supabase
     .from(PUBLIC_STOREFRONT_SETTINGS_TABLE)
     .select(
-      'company_id, user_id, public_slug, is_published, store_title, store_description, seo_title, seo_description, created_at, updated_at'
+      'company_id, user_id, public_slug, is_published, store_title, store_description, seo_title, seo_description, published_config, created_at, updated_at'
     )
     .eq('company_id', companyId);
 
@@ -623,7 +699,7 @@ export async function saveOwnStoreSyncState(
     let existingPubQuery = supabase
       .from(PUBLIC_STOREFRONT_SETTINGS_TABLE)
       .select(
-        'company_id, user_id, public_slug, is_published, store_title, store_description, seo_title, seo_description'
+        'company_id, user_id, public_slug, is_published, store_title, store_description, seo_title, seo_description, published_config'
       )
       .eq('company_id', companyId);
     if (isOwner) {
@@ -675,6 +751,7 @@ export async function saveOwnStoreSyncState(
         input.publicStorefrontPatch.seo_description !== undefined
           ? input.publicStorefrontPatch.seo_description
           : existingPub?.seo_description ?? latestCompany?.about_you ?? '',
+      ...(input.publicStorefrontPatch.published_config !== undefined ? { published_config: input.publicStorefrontPatch.published_config } : {}),
       updated_at: nowIso,
     };
 
