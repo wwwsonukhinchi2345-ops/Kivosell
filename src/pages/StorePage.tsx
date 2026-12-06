@@ -755,23 +755,23 @@ export function StorePage({
         isOpen={isEditDomainOpen}
         initialDomain={store.domain}
         onClose={() => setIsEditDomainOpen(false)}
-        onSave={(nextDomain) => {
+        onSave={async (nextDomain) => {
           const nextStore: StoreState = { ...store, domain: nextDomain };
           const nextSlug = normalizePublicSlugFromDomainOrSlug(
             nextDomain,
             companyDetails.companyName
           );
+          const res = await persistStoreSync(nextStore, {
+            companyPatch: { domain: nextDomain },
+            publicSlug: nextSlug,
+          });
+          if (!res.ok) {
+            throw new Error(res.error || 'Store domain could not be saved. Your current domain has not been changed.');
+          }
           setStore(nextStore);
           onUpdateCompanyDetails({ ...companyDetails, domain: nextDomain });
           setIsEditDomainOpen(false);
-          void persistStoreSync(nextStore, {
-            companyPatch: { domain: nextDomain },
-            publicSlug: nextSlug,
-          }).then((res) => {
-            if (res.ok) {
-              setToastMessage(`Store domain updated to ${nextDomain}.`);
-            }
-          });
+          setToastMessage(`Store domain updated to ${nextDomain}.`);
         }}
       />
 
