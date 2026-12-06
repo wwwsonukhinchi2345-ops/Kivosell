@@ -1,4 +1,4 @@
-import { ArrowLeft, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 interface SettingsSubPageShellProps {
@@ -20,6 +20,8 @@ export function SettingsSubPageShell({
   onDismissToast,
   children,
 }: SettingsSubPageShellProps) {
+  const isErrorToast = /unable|could not|failed|error|not found|sign in/i.test(toastMessage ?? '');
+
   return (
     <div className="relative flex min-h-dvh w-full flex-col overflow-x-hidden bg-[#050B18] text-white">
       <div
@@ -57,11 +59,16 @@ export function SettingsSubPageShell({
 
       {toastMessage && (
         <div
-          role={/unable|could not|failed|error|not found|sign in/i.test(toastMessage) ? 'alert' : 'status'}
-          aria-live={/unable|could not|failed|error|not found|sign in/i.test(toastMessage) ? 'assertive' : 'polite'}
-          className={`fixed left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-[#00C6E8]/45 bg-[#0D1729]/95 px-4 py-3 text-xs font-medium text-white shadow-2xl backdrop-blur-md sm:text-sm ${toastPosition === 'top' ? 'top-[calc(env(safe-area-inset-top)+5rem)]' : 'bottom-6'}`}
+          role={isErrorToast ? 'alert' : 'status'}
+          aria-live={isErrorToast ? 'assertive' : 'polite'}
+          className={`fixed left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border bg-[#0D1729]/95 px-4 py-3 text-xs font-medium text-white shadow-2xl backdrop-blur-md sm:text-sm ${isErrorToast ? 'border-red-400/50' : 'border-emerald-400/50'} ${toastPosition === 'top' ? 'top-[calc(env(safe-area-inset-top)+5rem)]' : 'bottom-6'}`}
         >
-          <span className="min-w-0 flex-1">{toastMessage}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            {!isErrorToast && (
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" aria-hidden="true" />
+            )}
+            <span>{toastMessage}</span>
+          </span>
           {onDismissToast && (
             <button
               type="button"
