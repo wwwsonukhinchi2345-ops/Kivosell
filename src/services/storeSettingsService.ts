@@ -221,6 +221,9 @@ export function buildPublicStorefrontPatchFromConfig(
     seo_description:
       config.seo.metaDescription.trim() ||
       config.profile.businessDescription.trim(),
+    published_config: publicationStatus === 'published'
+      ? buildSafePublishedStorefrontConfig(config)
+      : null,
   };
 }
 
@@ -765,7 +768,7 @@ export async function saveOwnStoreSyncState(
       }
       const pubUpdate = await pubUpdateQuery
         .select(
-          'company_id, user_id, public_slug, is_published, store_title, store_description, seo_title, seo_description, created_at, updated_at'
+          'company_id, user_id, public_slug, is_published, store_title, store_description, seo_title, seo_description, published_config, created_at, updated_at'
         )
         .single();
 
