@@ -53,6 +53,10 @@ interface StoreSubPagesPart1Props {
     nextStore?: StoreState,
     options?: { syncCatalogues?: boolean; syncFrontPage?: boolean }
   ) => void;
+  onSaveAppSettings?: (nextStore: StoreState) => Promise<{
+    ok: boolean;
+    error?: string;
+  }>;
   onAddCustomer?: (input: Omit<StoreCustomer, 'id'>) => Promise<{
     ok: boolean;
     customer?: StoreCustomer;
@@ -113,12 +117,14 @@ export function StoreSubPagesPart1({
   onUploadLogoFile,
   onSaveBasicDetails,
   onPersistStore,
+  onSaveAppSettings,
   onAddCustomer,
   onDeleteCustomer,
   onBack,
   onNotify,
 }: StoreSubPagesPart1Props) {
   const [localToast, setLocalToast] = useState<string | null>(null);
+  const [isSavingAppSettings, setIsSavingAppSettings] = useState(false);
 
   // Customer management local input
   const [custName, setCustName] = useState('');
@@ -224,7 +230,31 @@ export function StoreSubPagesPart1({
               </div>
 
               <SettingsSaveFooter
-                onSave={() => notifySaved('Store app settings saved.')}
+                label={isSavingAppSettings ? 'Saving...' : 'Save Changes'}
+                disabled={isSavingAppSettings}
+                onSave={async () => {
+                  if (isSavingAppSettings) return;
+                  setIsSavingAppSettings(true);
+                  try {
+                    if (onSaveAppSettings) {
+                      const result = await onSaveAppSettings(store);
+                      if (!result.ok) {
+                        throw new Error(result.error || 'Unable to save app settings.');
+                      }
+                    } else {
+                      onPersistStore?.(store);
+                    }
+                    setLocalToast('Store app settings saved.');
+                    onNotify('Store app settings saved.');
+                  } catch (error) {
+                    const message =
+                      error instanceof Error ? error.message : 'Unable to save app settings.';
+                    setLocalToast(message);
+                    onNotify(message);
+                  } finally {
+                    setIsSavingAppSettings(false);
+                  }
+                }}
               />
             </div>
           ),
