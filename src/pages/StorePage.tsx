@@ -48,6 +48,11 @@ import type { CatalogueItem } from '../types/dashboard';
 import type { CompanyDetailsData } from '../types/settings';
 import type { StoreState, StoreSubPageId } from '../types/store';
 import { readStoreImageFileAsDataUrl } from '../utils/storeBuilderStorage';
+import {
+  addStoreCustomer,
+  deleteStoreCustomer,
+  fetchStoreCustomers,
+} from '../services/storeCustomersService';
 
 interface StorePageProps {
   isSupabaseAuthenticated?: boolean;
@@ -218,6 +223,29 @@ export function StorePage({
       cancelled = true;
     };
   }, [catalogues, hasManualPublishChange]);
+
+  useEffect(() => {
+    if (
+      activeSubPage !== 'customer-management' ||
+      (!hasRemoteSession && !isSupabaseAuthenticated)
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    fetchStoreCustomers().then((res) => {
+      if (cancelled) return;
+      if (!res.ok) {
+        setToastMessage(res.error || 'Unable to load customers from Supabase.');
+        return;
+      }
+      setStore((prev) => ({ ...prev, customers: res.customers }));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSubPage, hasRemoteSession, isSupabaseAuthenticated]);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -434,6 +462,24 @@ export function StorePage({
               onSyncPublishedCatalogues?.(target.publishedCatalogueIds);
             }
             void persistStoreSync(target, options);
+          }}
+          onAddCustomer={async (input) => {
+            if (!hasRemoteSession && !isSupabaseAuthenticated) {
+              return {
+                ok: false,
+                error: 'Sign in to save customers to your Supabase workspace.',
+              };
+            }
+            return addStoreCustomer(input);
+          }}
+          onDeleteCustomer={async (customerId) => {
+            if (!hasRemoteSession && !isSupabaseAuthenticated) {
+              return {
+                ok: false,
+                error: 'Sign in to remove customers from your Supabase workspace.',
+              };
+            }
+            return deleteStoreCustomer(customerId);
           }}
           onBack={() => setActiveSubPage(null)}
           onNotify={(msg) => setToastMessage(msg)}
