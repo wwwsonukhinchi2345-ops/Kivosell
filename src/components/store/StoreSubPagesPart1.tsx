@@ -52,7 +52,7 @@ interface StoreSubPagesPart1Props {
   onPersistStore?: (
     nextStore?: StoreState,
     options?: { syncCatalogues?: boolean; syncFrontPage?: boolean }
-  ) => void;
+  ) => Promise<{ ok: boolean; error?: string }> | void;
   onSaveAppSettings?: (nextStore: StoreState) => Promise<{
     ok: boolean;
     error?: string;
@@ -164,13 +164,26 @@ export function StoreSubPagesPart1({
   // Product type local input
   const [productTypeName, setProductTypeName] = useState('');
 
-  const notifySaved = (
+  const notifySaved = async (
     msg: string,
     persistOptions?: { syncCatalogues?: boolean; syncFrontPage?: boolean }
   ) => {
-    onPersistStore?.(store, persistOptions);
-    setLocalToast(msg);
-    onNotify(msg);
+    try {
+      const result = await onPersistStore?.(store, persistOptions);
+      if (result && !result.ok) {
+        const errorMessage = result.error || 'Unable to save changes.';
+        setLocalToast(errorMessage);
+        onNotify(errorMessage);
+        return;
+      }
+      setLocalToast(msg);
+      onNotify(msg);
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unable to save changes.';
+      setLocalToast(errorMessage);
+      onNotify(errorMessage);
+    }
   };
 
   const renderPage = () => {
