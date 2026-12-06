@@ -521,13 +521,12 @@ export function StorePage({
           <div className="mt-4 flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={() =>
-                handleShareLink(storeWebsiteUrl, 'Store website URL')
-              }
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-xs sm:text-sm font-bold text-white shadow-[0_8px_20px_-6px_rgba(0,198,232,0.55)] hover:brightness-110 active:scale-[0.98]"
+              disabled
+              title="Public storefront hosting is not live yet"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-xs sm:text-sm font-bold text-white shadow-[0_8px_20px_-6px_rgba(0,198,232,0.55)] cursor-not-allowed opacity-55"
             >
               <Share2 className="h-4 w-4" aria-hidden="true" />
-              <span>Share Website</span>
+              <span>Website Launch Pending</span>
             </button>
 
             <button
@@ -539,6 +538,9 @@ export function StorePage({
               <span>Edit Domain</span>
             </button>
           </div>
+          <p className="mt-3 text-xs text-amber-200/90">
+            Public customer storefront is still being built. This address is not ready to share until public storefront hosting and routing are connected.
+          </p>
         </section>
 
         {/* 1b. Store App Card */}
