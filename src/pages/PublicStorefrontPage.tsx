@@ -3,6 +3,9 @@ import { AlertCircle, LoaderCircle, Store } from 'lucide-react';
 import type { StoreBuilderConfig } from '../types/storeBuilder';
 import { getSupabaseClient } from '../lib/supabase';
 import { PublicStorefrontView } from '../components/portal/store/PublicStorefrontView';
+import type { Catalogue, Product } from '../types/portal';
+import { mapDbProductToPortalProduct, mapDbProductToCatalogueProduct } from '../services/supabaseCataloguesService';
+import { formatCatalogueDate } from '../utils/catalogueStorage';
 
 interface PublicStorefrontPageProps {
   slug: string;
@@ -22,6 +25,8 @@ function isStoreConfig(value: unknown): value is StoreBuilderConfig {
 
 export function PublicStorefrontPage({ slug }: PublicStorefrontPageProps) {
   const [config, setConfig] = useState<StoreBuilderConfig | null>(null);
+  const [catalogues, setCatalogues] = useState<Catalogue[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -40,16 +45,83 @@ export function PublicStorefrontPage({ slug }: PublicStorefrontPageProps) {
       }
       const result = await supabase
         .from('public_storefront_settings')
-        .select('published_config')
+        .select('company_id, published_config')
         .eq('public_slug', slug)
         .eq('is_published', true)
         .maybeSingle();
       if (cancelled) return;
       if (result.error || !result.data || !isStoreConfig(result.data.published_config)) {
         setError('This store does not exist or is not published yet.');
-      } else {
-        setConfig(result.data.published_config);
+        setLoading(false);
+        return;
       }
+
+      const companyId = result.data.company_id;
+      const [catalogueResult, productResult] = await Promise.all([
+        supabase.from('catalogues').select('id, user_id, company_id, title, created_at, updated_at, is_published')
+          .eq('company_id', companyId).eq('is_published', true).order('created_at', { ascending: false }),
+        supabase.from('products').select('id, user_id, company_id, product_name, description, sku, price, currency, image_path, image_url, created_at, updated_at')
+          .eq('company_id', companyId).order('created_at', { ascending: false }),
+      ]);
+      if (cancelled) return;
+      if (catalogueResult.error || productResult.error) {
+        setError('Store products are temporarily unavailable. Please try again later.');
+        setLoading(false);
+        return;
+      }
+
+      const catalogueRows = catalogueResult.data ?? [];
+      const catalogueIds = catalogueRows.map((row) => String(row.id));
+      let links: Array<{ catalogue_id: string | number; product_id: string | number }> = [];
+      if (catalogueIds.length) {
+        const linkResult = await supabase.from('catalogue_products')
+          .select('catalogue_id, product_id').in('catalogue_id', catalogueIds);
+        if (cancelled) return;
+        if (linkResult.error) {
+          setError('Store products are temporarily unavailable. Please try again later.');
+          setLoading(false);
+          return;
+        }
+        links = linkResult.data ?? [];
+      }
+
+      const productRows = productResult.data ?? [];
+      const productById = new Map(productRows.map((row) => [String(row.id), row]));
+      const productIdsByCatalogue = new Map<string, string[]>();
+      const catalogueIdsByProduct = new Map<string, string[]>();
+      for (const link of links) {
+        const cid = String(link.catalogue_id);
+        const pid = String(link.product_id);
+        if (!productById.has(pid)) continue;
+        const pids = productIdsByCatalogue.get(cid) ?? [];
+        if (!pids.includes(pid)) pids.push(pid);
+        productIdsByCatalogue.set(cid, pids);
+        const cids = catalogueIdsByProduct.get(pid) ?? [];
+        if (!cids.includes(cid)) cids.push(cid);
+        catalogueIdsByProduct.set(pid, cids);
+      }
+
+      const mappedProducts = productRows.map((row) =>
+        mapDbProductToPortalProduct(supabase, row as never, catalogueIdsByProduct.get(String(row.id)) ?? [])
+      );
+      const mappedCatalogues: Catalogue[] = catalogueRows.map((row) => {
+        const linked = (productIdsByCatalogue.get(String(row.id)) ?? [])
+          .map((id) => productById.get(id))
+          .filter((row): row is NonNullable<typeof row> => Boolean(row))
+          .map((row) => mapDbProductToCatalogueProduct(supabase, row as never));
+        const created = row.created_at ? new Date(row.created_at) : new Date();
+        return {
+          id: String(row.id), name: row.title || 'Untitled Catalogue',
+          description: '', coverImage: linked.find((p) => p.image)?.image,
+          createdAt: formatCatalogueDate(created), lastOpenedDate: formatCatalogueDate(row.updated_at ? new Date(row.updated_at) : created),
+          productCount: linked.length, visitorCount: 0, enquiryCount: 0,
+          visibility: 'published', isPublishedToHomepage: true, products: linked,
+        };
+      });
+
+      setConfig(result.data.published_config);
+      setCatalogues(mappedCatalogues);
+      setProducts(mappedProducts);
       setLoading(false);
     }
     void load();
@@ -73,5 +145,5 @@ export function PublicStorefrontPage({ slug }: PublicStorefrontPageProps) {
     </main>;
   }
 
-  return <PublicStorefrontView config={config} catalogues={[]} products={[]} isPublished />;
+  return <PublicStorefrontView config={config} catalogues={catalogues} products={products} isPublished />;
 }
