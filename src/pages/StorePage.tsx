@@ -522,15 +522,15 @@ export function StorePage({
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              disabled
-              title="Public storefront hosting is not live yet"
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#1261FF] to-[#00C6E8] px-4 text-xs sm:text-sm font-bold text-white shadow-[0_8px_20px_-6px_rgba(0,198,232,0.55)] cursor-not-allowed opacity-55"
+            <div
+              role="status"
+              aria-label="Website launch pending"
+              title="This is a status indicator, not an active share button"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 text-xs sm:text-sm font-bold text-amber-200"
             >
-              <Share2 className="h-4 w-4" aria-hidden="true" />
-              <span>Website Launch Pending</span>
-            </button>
+              <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+              <span>Launch Pending</span>
+            </div>
 
             <button
               type="button"
