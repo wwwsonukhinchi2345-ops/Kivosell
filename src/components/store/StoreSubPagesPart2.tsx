@@ -40,7 +40,9 @@ interface StoreSubPagesPart2Props {
   companyDetails: CompanyDetailsData;
   publishedCount: number;
   onUpdateStore: (updater: (prev: StoreState) => StoreState) => void;
-  onPersistStore?: (nextStore?: StoreState) => void;
+  onPersistStore?: (
+    nextStore?: StoreState
+  ) => Promise<{ ok: boolean; error?: string }> | void;
   onBack: () => void;
   onNotify: (msg: string) => void;
 }
@@ -63,10 +65,23 @@ export function StoreSubPagesPart2({
   const [couponMinOrder, setCouponMinOrder] = useState('499');
   const [reportRange, setReportRange] = useState('Last 30 Days');
 
-  const notifySaved = (msg: string) => {
-    onPersistStore?.(store);
-    setLocalToast(msg);
-    onNotify(msg);
+  const notifySaved = async (msg: string) => {
+    try {
+      const result = await onPersistStore?.(store);
+      if (result && !result.ok) {
+        const errorMessage = result.error || 'Unable to save changes.';
+        setLocalToast(errorMessage);
+        onNotify(errorMessage);
+        return;
+      }
+      setLocalToast(msg);
+      onNotify(msg);
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unable to save changes.';
+      setLocalToast(errorMessage);
+      onNotify(errorMessage);
+    }
   };
 
   const storeWebsiteUrl = `https://${store.domain}`;
