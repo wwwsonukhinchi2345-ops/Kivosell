@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, LoaderCircle, MessageSquare, RefreshCw } from 'lucide-react';
+import { AlertCircle, LoaderCircle, MessageSquare, RefreshCw, Search, Phone, MessageCircle } from 'lucide-react';
 import { getSupabaseClient } from '../../../lib/supabase';
 
 interface EnquiryItem {
@@ -26,6 +26,7 @@ export function StoreEnquiriesPanel() {
   const [rows, setRows] = useState<EnquiryRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -45,6 +46,11 @@ export function StoreEnquiriesPanel() {
     setLoading(false);
   }, []);
   useEffect(() => { void load(); }, [load]);
+  const filteredRows = rows.filter((row) => {
+    const itemText = (row.items ?? []).map((item) => item.product_name || '').join(' ');
+    const haystack = [row.customer_name, row.customer_phone, row.business_name || '', row.notes || '', itemText].join(' ').toLowerCase();
+    return haystack.includes(search.trim().toLowerCase());
+  });
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#1E2D47] bg-[#101C32] p-5">
@@ -56,13 +62,14 @@ export function StoreEnquiriesPanel() {
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
         </button>
       </div>
+      {!loading && !error && rows.length > 0 && <div className="flex flex-col gap-3 rounded-xl border border-[#1E2D47] bg-[#101C32] p-3 sm:flex-row sm:items-center sm:justify-between"><label className="flex flex-1 items-center gap-2 rounded-lg border border-[#1E2D47] bg-[#0D1729] px-3"><Search className="h-4 w-4 text-[#64748B]" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, phone, product or note" className="h-10 w-full bg-transparent text-sm text-white outline-none placeholder:text-[#64748B]" /></label><span className="text-xs text-[#94A3B8]">Showing {filteredRows.length} of {rows.length} enquiries</span></div>}
       {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-950/20 p-4 text-sm text-amber-200"><AlertCircle className="h-4 w-4 shrink-0" />{error}</div>}
       {loading ? <div className="flex items-center gap-2 p-8 text-sm text-[#94A3B8]"><LoaderCircle className="h-5 w-5 animate-spin" /> Loading enquiries…</div> :
         rows.length === 0 ? <div className="rounded-2xl border border-dashed border-[#334155] bg-[#101C32] p-10 text-center"><MessageSquare className="mx-auto h-8 w-8 text-[#64748B]" /><h3 className="mt-3 font-semibold text-white">No customer enquiries yet</h3><p className="mt-1 text-sm text-[#94A3B8]">New enquiries from your published storefront will appear here.</p></div> :
-        <div className="space-y-3">{rows.map((row) => (
+        filteredRows.length === 0 ? <div className="rounded-xl border border-dashed border-[#334155] p-8 text-center text-sm text-[#94A3B8]">No enquiries match your search.</div> : <div className="space-y-3">{filteredRows.map((row) => (
           <article key={row.id} className="rounded-2xl border border-[#1E2D47] bg-[#101C32] p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div><h3 className="font-semibold text-white">{row.customer_name}</h3><p className="mt-1 text-sm text-[#00C6E8]">{row.customer_phone}</p>{row.business_name && <p className="mt-1 text-xs text-[#94A3B8]">{row.business_name}</p>}</div>
+              <div><h3 className="font-semibold text-white">{row.customer_name}</h3><div className="mt-1 flex flex-wrap items-center gap-3"><a href={`tel:${row.customer_phone}`} className="inline-flex items-center gap-1 text-sm text-[#00C6E8]"><Phone className="h-3.5 w-3.5" />{row.customer_phone}</a><a href={`https://wa.me/${row.customer_phone.replace(/\\D/g, '')}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-300"><MessageCircle className="h-3.5 w-3.5" />WhatsApp</a></div>{row.business_name && <p className="mt-1 text-xs text-[#94A3B8]">{row.business_name}</p>}</div>
               <span className="text-xs text-[#94A3B8]">{formatDate(row.created_at)}</span>
             </div>
             <div className="mt-4 space-y-2 border-t border-[#1E2D47] pt-3">
